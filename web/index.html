@@ -1,0 +1,1210 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vitrine Diária: posts automáticos no Facebook</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&display=swap" rel="stylesheet">
+<style>
+  /* Paleta: tinta + papel frio, verde de ação, amarelo-sol só para marcar dias. */
+  :root {
+    --tinta: #1c2033;
+    --suave: #5e6478;
+    --papel: #f1f3f6;
+    --branco: #ffffff;
+    --linha: #dde1e8;
+    --verde: #0b6e4f;
+    --verde-escuro: #08583f;
+    --verde-claro: #e3f2ec;
+    --sol: #ffc93c;
+    --sol-claro: #fff4d1;
+    --erro: #b3261e;
+    --erro-claro: #fdecea;
+    --face: #1877f2;
+    --face-escuro: #0f62cf;
+    --titulo: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+    --texto: "Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif;
+    --raio: 14px;
+    --sombra: 0 1px 2px rgba(28, 32, 51, .06), 0 8px 24px -12px rgba(28, 32, 51, .18);
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 84px; }
+  body { margin: 0; background: var(--papel); color: var(--tinta); font: 17px/1.55 var(--texto); -webkit-font-smoothing: antialiased; }
+  img, video { display: block; max-width: 100%; }
+  button, input, textarea { font: inherit; color: inherit; }
+  :focus-visible { outline: 3px solid var(--sol); outline-offset: 2px; border-radius: 6px; }
+  h1, h2, h3 { font-family: var(--titulo); line-height: 1.1; margin: 0; letter-spacing: -0.02em; }
+  .oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  /* ---------- Topo ---------- */
+  .topo { position: sticky; top: 0; z-index: 20; background: rgba(241, 243, 246, .88); backdrop-filter: blur(10px); border-bottom: 1px solid transparent; transition: border-color .2s; }
+  .topo.rolou { border-bottom-color: var(--linha); }
+  .topo .por-dentro { max-width: 1140px; margin: 0 auto; padding: 16px 24px; display: flex; align-items: center; gap: 24px; }
+  .marca { display: flex; align-items: center; gap: 8px; font: 800 20px var(--titulo); letter-spacing: -0.03em; text-decoration: none; color: var(--tinta); }
+  .marca-icone { width: 30px; height: 30px; border-radius: 9px; background: var(--verde); display: grid; place-items: center; }
+  .marca-icone span { width: 12px; height: 12px; border-radius: 3px; background: var(--sol); }
+  .menu { display: flex; gap: 4px; margin-left: auto; }
+  .menu a { text-decoration: none; color: var(--suave); padding: 8px 16px; border-radius: 999px; font-weight: 700; font-size: 15px; }
+  .menu a:hover { color: var(--tinta); background: var(--branco); }
+  .menu a.ativo { color: var(--tinta); background: var(--branco); box-shadow: var(--sombra); }
+
+  main { max-width: 1140px; margin: 0 auto; padding: 0 24px 80px; }
+  section { padding-top: 56px; }
+  .cabeca-secao { display: flex; align-items: end; justify-content: space-between; gap: 16px; margin-bottom: 20px; flex-wrap: wrap; }
+  .cabeca-secao h2 { font-size: clamp(26px, 3.2vw, 34px); font-weight: 700; }
+  .cabeca-secao p { margin: 8px 0 0; color: var(--suave); max-width: 60ch; }
+
+  /* ---------- Botões ---------- */
+  .botao { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 0; border-radius: 999px; padding: 16px 24px; font-weight: 700; font-size: 17px; cursor: pointer; text-decoration: none; transition: transform .12s, background .15s, box-shadow .15s; }
+  .botao:active { transform: translateY(1px); }
+  .botao.principal { background: var(--verde); color: var(--branco); box-shadow: 0 6px 18px -8px rgba(11, 110, 79, .7); }
+  .botao.principal:hover { background: var(--verde-escuro); }
+  .botao.contorno { background: var(--branco); color: var(--tinta); box-shadow: inset 0 0 0 2px var(--tinta); }
+  .botao.contorno:hover { background: var(--tinta); color: var(--branco); }
+  .botao.leve { background: var(--branco); color: var(--tinta); box-shadow: inset 0 0 0 1.5px var(--linha); padding: 8px 16px; font-size: 15px; }
+  .botao.leve:hover { box-shadow: inset 0 0 0 1.5px var(--tinta); }
+  .botao.grande { padding: 16px 32px; font-size: 19px; width: 100%; }
+  .botao:disabled { opacity: .5; cursor: not-allowed; transform: none; }
+  .botao svg { width: 20px; height: 20px; flex: none; }
+
+  /* ---------- Início ---------- */
+  .inicio { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 56px; align-items: center; padding-top: 48px; }
+  .inicio h1 { font-size: clamp(36px, 4.6vw, 56px); font-weight: 800; letter-spacing: -0.035em; }
+  .inicio .apoio { font-size: 19px; color: var(--suave); margin: 16px 0 32px; max-width: 34ch; }
+  .inicio .acoes { display: flex; gap: 12px; flex-wrap: wrap; }
+
+  /* A semana: o elemento marcante. Uma vitrine de 7 dias. */
+  .semana { background: var(--branco); border-radius: 24px; padding: 28px; box-shadow: var(--sombra); }
+  .semana-topo { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 16px; gap: 12px; }
+  .semana-topo h3 { font-size: 22px; font-weight: 700; }
+  .semana-topo span { color: var(--suave); font-size: 14px; }
+  .dias { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; }
+  .dia { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .dia-nome { font-size: 13px; color: var(--suave); text-align: center; }
+  .dia-nome strong { display: block; font: 700 20px var(--titulo); color: var(--tinta); }
+  .dia.hoje .dia-nome strong { background: var(--sol); border-radius: 8px; }
+  .vaga { aspect-ratio: 3 / 4; border-radius: 10px; border: 2px dashed var(--linha); display: grid; place-items: center; font-size: 12px; color: #9aa0b2; overflow: hidden; position: relative; }
+  .vaga.cheia { border: 0; background: var(--papel); }
+  .vaga img, .vaga video { width: 100%; height: 100%; object-fit: cover; }
+  .vaga .hora { position: absolute; left: 5px; bottom: 5px; background: rgba(28, 32, 51, .82); color: #fff; font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 6px; }
+  .vaga.chegou { animation: chegar .5s cubic-bezier(.2, .9, .3, 1.3) both; }
+  @keyframes chegar { from { transform: translateY(-14px) scale(.9); opacity: 0; } }
+  .semana-rodape { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--linha); display: flex; gap: 12px; align-items: center; color: var(--suave); font-size: 15px; }
+  .semana-rodape .ponto { width: 10px; height: 10px; border-radius: 50%; background: var(--sol); flex: none; }
+
+  /* ---------- Configurar ---------- */
+  .painel { background: var(--branco); border-radius: 22px; box-shadow: var(--sombra); overflow: hidden; }
+  .passo { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 20px; padding: 28px 32px; border-bottom: 1px solid var(--linha); }
+  .passo-num { width: 44px; height: 44px; border-radius: 50%; background: var(--papel); display: grid; place-items: center; font: 800 20px var(--titulo); transition: background .25s, color .25s; }
+  .passo.feito .passo-num { background: var(--verde); color: var(--branco); }
+  .passo h3 { font-size: 22px; font-weight: 600; }
+  .passo .dica { color: var(--suave); margin: 4px 0 16px; max-width: 62ch; }
+  .estado { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; font-size: 15px; color: var(--verde); margin-top: 12px; }
+  .estado.erro { color: var(--erro); }
+  .estado:empty { display: none; }
+
+  .soltar { border: 2px dashed #c3c9d6; border-radius: var(--raio); padding: 28px; display: flex; align-items: center; gap: 20px; flex-wrap: wrap; transition: border-color .15s, background .15s; }
+  .soltar.arrastando { border-color: var(--verde); background: var(--verde-claro); }
+  .soltar-texto { flex: 1 1 220px; }
+  .soltar-texto strong { display: block; font-size: 18px; }
+  .soltar-texto span { color: var(--suave); font-size: 15px; }
+  .soltar-botoes { display: flex; gap: 8px; flex-wrap: wrap; }
+  .envio { height: 8px; background: var(--papel); border-radius: 4px; overflow: hidden; margin-top: 16px; display: none; }
+  .envio div { height: 100%; width: 0; background: var(--verde); transition: width .25s; }
+  .miniaturas { display: flex; gap: 8px; margin-top: 16px; overflow-x: auto; padding-bottom: 4px; }
+  .miniaturas:empty { display: none; }
+  .miniaturas img, .miniaturas video { width: 64px; height: 64px; object-fit: cover; border-radius: 10px; flex: none; background: var(--papel); }
+  .miniaturas .mais { width: 64px; height: 64px; border-radius: 10px; flex: none; background: var(--papel); display: grid; place-items: center; font-weight: 700; color: var(--suave); }
+
+  textarea { width: 100%; min-height: 140px; padding: 16px 16px; border: 1.5px solid var(--linha); border-radius: var(--raio); resize: vertical; line-height: 1.5; background: var(--branco); }
+  textarea:focus { border-color: var(--tinta); outline: none; }
+  .linha-acoes { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 12px; }
+
+  .horarios { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .chip { border: 0; background: var(--papel); border-radius: 999px; padding: 12px 20px; font-weight: 700; cursor: pointer; box-shadow: inset 0 0 0 2px transparent; transition: background .15s, box-shadow .15s; }
+  .chip small { display: block; font-weight: 400; font-size: 12px; color: var(--suave); }
+  .chip:hover { box-shadow: inset 0 0 0 2px var(--linha); }
+  .chip[aria-pressed="true"] { background: var(--tinta); color: var(--branco); }
+  .chip[aria-pressed="true"] small { color: #c9cde0; }
+  .outro-horario { display: flex; align-items: center; gap: 8px; color: var(--suave); }
+  input[type=time], input[type=datetime-local] { border: 1.5px solid var(--linha); border-radius: 12px; padding: 8px 12px; background: var(--branco); }
+
+  .final { padding: 28px 32px; background: var(--sol-claro); }
+  .final p { margin: 12px 0 0; text-align: center; color: var(--suave); font-size: 15px; }
+  .progresso { margin-top: 16px; display: none; }
+  .progresso .barra { height: 10px; background: var(--branco); border-radius: 5px; overflow: hidden; }
+  .progresso .barra div { height: 100%; width: 0; background: var(--verde); transition: width .4s; }
+  .progresso .agora { margin-top: 8px; font-weight: 700; }
+  .resultado { list-style: none; padding: 0; margin: 12px 0 0; font-size: 15px; max-height: 200px; overflow: auto; }
+  .resultado li { padding: 8px 0; border-top: 1px solid rgba(28, 32, 51, .08); }
+  .resultado li.erro { color: var(--erro); }
+
+  /* ---------- Agenda: calendário do mês (mesmo desenho da semana do início) ---------- */
+  .calendario { background: var(--branco); border-radius: 24px; padding: 28px; box-shadow: var(--sombra); }
+  .cal-topo { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; }
+  .cal-topo h3 { font-size: 24px; font-weight: 700; min-width: 0; }
+  .cal-topo h3::first-letter { text-transform: uppercase; }
+  .cal-topo .resumo-mes { color: var(--suave); font-size: 15px; }
+  .cal-nav { display: flex; gap: 8px; margin-left: auto; }
+  .cal-nav button { border: 0; background: var(--papel); height: 40px; min-width: 40px; padding: 0 14px; border-radius: 999px; font-weight: 700; cursor: pointer; transition: background .15s; }
+  .cal-nav button:hover { background: var(--linha); }
+  .cal-nav button:disabled { opacity: .4; cursor: default; }
+  .cal-nav svg { width: 18px; height: 18px; display: block; }
+  .cal-grade { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+  .cal-semana { text-align: center; font-size: 13px; color: var(--suave); padding-bottom: 4px; }
+  .cal-dia { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 4px; border-radius: 12px; }
+  .cal-dia.fora { opacity: .35; }
+  .cal-num { font: 700 18px var(--titulo); text-align: center; line-height: 28px; border-radius: 8px; }
+  .cal-dia.hoje .cal-num { background: var(--sol); }
+  .cal-dia.passado .cal-num { color: var(--suave); }
+  .cal-vaga { aspect-ratio: 4 / 3; border-radius: 10px; position: relative; overflow: hidden; display: grid; place-items: center; font-size: 12px; color: #9aa0b2; }
+  .cal-vaga.livre { border: 2px dashed var(--linha); }
+  .cal-vaga.vazia { background: var(--papel); opacity: .6; }
+  .cal-vaga.cheia { border: 0; padding: 0; background: var(--papel); cursor: pointer; width: 100%; }
+  .cal-vaga.cheia:hover img, .cal-vaga.cheia:hover video { transform: scale(1.04); }
+  .cal-vaga img, .cal-vaga video { width: 100%; height: 100%; object-fit: cover; transition: transform .2s; }
+  .cal-vaga .hora { position: absolute; left: 5px; bottom: 5px; background: rgba(28, 32, 51, .82); color: #fff; font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 6px; }
+  .cal-vaga.publicado .hora { background: var(--verde); }
+  .cal-vaga .mais { position: absolute; right: 5px; top: 5px; background: var(--branco); color: var(--tinta); font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 6px; }
+  .cal-legenda { display: flex; gap: 20px; flex-wrap: wrap; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--linha); font-size: 14px; color: var(--suave); }
+  .cal-legenda span { display: inline-flex; align-items: center; gap: 8px; }
+  .cal-legenda i { width: 12px; height: 12px; border-radius: 4px; }
+  .cal-legenda .l-agendado { background: var(--tinta); }
+  .cal-legenda .l-publicado { background: var(--verde); }
+  .cal-legenda .l-hoje { background: var(--sol); }
+  .cal-legenda .l-livre { border: 2px dashed #c3c9d6; }
+  .cal-dica { margin: 12px 0 0; font-size: 14px; color: var(--suave); }
+
+  .selo { font-size: 13px; font-weight: 700; padding: 4px 12px; border-radius: 999px; white-space: nowrap; }
+  .selo.agendado { background: var(--sol-claro); color: #7a5600; }
+  .selo.publicado { background: var(--verde-claro); color: var(--verde); }
+  .selo.nova { background: var(--papel); color: var(--suave); }
+  .selo.publicando { background: var(--erro-claro); color: var(--erro); }
+
+  .vazio { background: var(--branco); border-radius: var(--raio); padding: 36px 24px; text-align: center; color: var(--suave); }
+  .vazio strong { display: block; color: var(--tinta); font: 700 20px var(--titulo); margin-bottom: 8px; }
+  .vazio .botao { margin-top: 16px; }
+
+  /* ---------- Mídias ---------- */
+  .abas { display: flex; gap: 8px; flex-wrap: wrap; }
+  .aba { border: 0; background: transparent; padding: 8px 16px; border-radius: 999px; font-weight: 700; color: var(--suave); cursor: pointer; font-size: 15px; }
+  .aba:hover { color: var(--tinta); }
+  .aba[aria-pressed="true"] { background: var(--tinta); color: var(--branco); }
+  .aba .conta { opacity: .65; font-weight: 400; margin-left: 4px; }
+  .grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 16px; }
+  .item { border: 0; padding: 0; background: var(--branco); border-radius: var(--raio); overflow: hidden; cursor: pointer; text-align: left; transition: box-shadow .15s; }
+  .item:hover { box-shadow: var(--sombra); }
+  .item .foto { aspect-ratio: 1; position: relative; background: var(--papel); }
+  .item .foto img, .item .foto video { width: 100%; height: 100%; object-fit: cover; }
+  .item .tipo-video { position: absolute; top: 8px; right: 8px; background: rgba(28, 32, 51, .8); color: #fff; border-radius: 999px; padding: 2px 8px; font-size: 12px; font-weight: 700; }
+  .item .rodape { padding: 8px 12px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+  .item .nome { font-size: 14px; color: var(--suave); width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* ---------- Gaveta de edição ---------- */
+  .fundo { position: fixed; inset: 0; background: rgba(28, 32, 51, .45); opacity: 0; pointer-events: none; transition: opacity .25s; z-index: 40; }
+  .fundo.aberto { opacity: 1; pointer-events: auto; }
+  .gaveta { position: fixed; top: 0; right: 0; bottom: 0; width: min(480px, 100%); background: var(--branco); z-index: 50; transform: translateX(100%); transition: transform .3s cubic-bezier(.2, .8, .2, 1); display: flex; flex-direction: column; }
+  .gaveta.aberta { transform: none; }
+  .gaveta-topo { display: flex; justify-content: space-between; align-items: center; padding: 16px 24px; border-bottom: 1px solid var(--linha); gap: 12px; }
+  .gaveta-topo h3 { font-size: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fechar { border: 0; background: var(--papel); width: 40px; height: 40px; border-radius: 50%; cursor: pointer; font-size: 22px; line-height: 1; flex: none; }
+  .gaveta-corpo { padding: 24px; overflow-y: auto; flex: 1; }
+  .gaveta-corpo .previa { border-radius: var(--raio); overflow: hidden; background: var(--tinta); margin-bottom: 16px; }
+  .gaveta-corpo .previa img, .gaveta-corpo .previa video { width: 100%; max-height: 240px; object-fit: contain; margin: 0 auto; }
+  .gaveta-corpo label { display: block; font-weight: 700; margin: 16px 0 8px; }
+  .gaveta-corpo .contador { text-align: right; font-size: 13px; color: var(--suave); margin-top: 4px; }
+  .gaveta-rodape { padding: 16px 24px; border-top: 1px solid var(--linha); display: grid; gap: 8px; }
+  .info-post { background: var(--papel); border-radius: var(--raio); padding: 16px; }
+  .info-post p { margin: 8px 0 0; color: var(--suave); }
+
+  /* ---------- Aviso flutuante ---------- */
+  .aviso { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, calc(100% + 40px)); visibility: hidden; background: var(--tinta); color: var(--branco); padding: 16px 24px; border-radius: 14px; font-weight: 700; z-index: 60; transition: transform .3s cubic-bezier(.2, .8, .2, 1); max-width: calc(100% - 32px); box-shadow: 0 12px 30px -10px rgba(28, 32, 51, .5); }
+  .aviso.visivel { transform: translate(-50%, 0); visibility: visible; }
+  .aviso.erro { background: var(--erro); }
+
+  footer { max-width: 1140px; margin: 0 auto; padding: 24px; color: var(--suave); font-size: 14px; }
+
+  /* ---------- Telas menores ---------- */
+  /* ---------- Conectar Facebook ---------- */
+  .chip-pagina { display: inline-flex; align-items: center; gap: 8px; padding: 4px 14px 4px 4px; border-radius: 999px; background: var(--branco); box-shadow: var(--sombra); text-decoration: none; color: var(--tinta); font-weight: 700; font-size: 14px; max-width: 240px; }
+  .chip-pagina img, .chip-pagina .sem-foto { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; background: var(--papel); flex: none; }
+  .chip-pagina span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chip-pagina .luz { width: 8px; height: 8px; border-radius: 50%; background: var(--verde); flex: none; }
+  .chip-pagina.alerta .luz { background: var(--erro); }
+  .botao.face { background: var(--face); color: var(--branco); box-shadow: 0 6px 18px -8px rgba(24, 119, 242, .8); }
+  .botao.face:hover { background: var(--face-escuro); }
+  .botao.face.pequeno { padding: 8px 16px; font-size: 14px; box-shadow: none; }
+  .topo .acao-topo { margin-left: 16px; }
+
+  .conexao { background: var(--branco); border-radius: 24px; box-shadow: var(--sombra); display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); overflow: hidden; }
+  .conexao-texto { padding: 36px 40px; }
+  .conexao-texto h2 { font-size: clamp(26px, 3.2vw, 34px); font-weight: 700; margin-top: 20px; }
+  .conexao-texto > p { color: var(--suave); margin: 8px 0 0; max-width: 52ch; }
+  .etapas { display: flex; gap: 8px; align-items: center; list-style: none; margin: 0; padding: 0; font-size: 14px; color: var(--suave); flex-wrap: wrap; }
+  .etapas li { display: flex; align-items: center; gap: 8px; }
+  .etapas li + li::before { content: ""; width: 24px; height: 2px; background: var(--linha); border-radius: 1px; }
+  .etapas b { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--papel); font-size: 12px; color: var(--suave); }
+  .etapas li.atual { color: var(--tinta); font-weight: 700; }
+  .etapas li.atual b { background: var(--tinta); color: var(--branco); }
+  .etapas li.feita b { background: var(--verde); color: var(--branco); }
+  .beneficios { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 24px; margin: 28px 0 0; padding: 0; list-style: none; }
+  .beneficios li { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 12px; align-items: start; }
+  .beneficios .ic { width: 40px; height: 40px; border-radius: 12px; background: var(--verde-claro); color: var(--verde); display: grid; place-items: center; }
+  .beneficios .ic svg { width: 20px; height: 20px; }
+  .beneficios strong { display: block; font-size: 16px; }
+  .beneficios span { color: var(--suave); font-size: 14px; line-height: 1.4; }
+  .conexao-acao { background: var(--papel); padding: 36px 32px; display: flex; flex-direction: column; justify-content: center; gap: 16px; border-left: 1px solid var(--linha); }
+  .conexao-acao .botao.face { width: 100%; padding: 18px 24px; font-size: 18px; }
+  .conexao-acao .nota { font-size: 14px; color: var(--suave); text-align: center; margin: 0; }
+  .confianca { list-style: none; padding: 16px 0 0; margin: 4px 0 0; border-top: 1px solid var(--linha); display: grid; gap: 12px; font-size: 15px; }
+  .confianca li { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 8px; align-items: start; }
+  .confianca svg { width: 20px; height: 20px; color: var(--verde); margin-top: 2px; }
+  .ajuda-conexao { margin-top: 24px; border-top: 1px solid var(--linha); padding-top: 16px; }
+  .ajuda-conexao summary { cursor: pointer; font-weight: 700; color: var(--tinta); }
+  .ajuda-conexao ol { margin: 12px 0 0; padding-left: 20px; color: var(--suave); display: grid; gap: 8px; font-size: 15px; }
+  .ajuda-conexao a { color: var(--face-escuro); font-weight: 700; }
+  .conexao.uma-coluna { grid-template-columns: minmax(0, 1fr); max-width: 760px; }
+  .so-celular { display: none; }
+  .faixa { border-radius: 12px; padding: 12px 16px; font-size: 15px; margin-top: 20px; }
+  .faixa.erro { background: var(--erro-claro); color: var(--erro); }
+  .faixa.info { background: var(--sol-claro); color: #6b4c00; }
+  .faixa:empty { display: none; }
+
+  .paginas { display: grid; gap: 8px; margin-top: 20px; }
+  .pagina-opcao { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 14px; border: 2px solid var(--linha); cursor: pointer; background: var(--branco); }
+  .pagina-opcao:has(input:checked) { border-color: var(--face); background: #f0f6ff; }
+  .pagina-opcao img, .pagina-opcao .sem-foto { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; background: var(--papel); flex: none; }
+  .pagina-opcao input { accent-color: var(--face); width: 20px; height: 20px; margin-left: auto; }
+
+  .conectada { display: flex; align-items: center; gap: 20px; padding: 28px 32px; background: var(--branco); border-radius: 24px; box-shadow: var(--sombra); flex-wrap: wrap; }
+  .conectada .foto-pagina { width: 72px; height: 72px; border-radius: 50%; object-fit: cover; background: var(--papel); flex: none; }
+  .conectada-texto { flex: 1 1 260px; min-width: 0; }
+  .conectada-texto h2 { font-size: 24px; font-weight: 700; }
+  .conectada-texto .nome-pagina { font: 700 20px var(--titulo); margin-top: 4px; overflow: hidden; text-overflow: ellipsis; }
+  .conectada-texto .situacao { display: inline-flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 14px; font-weight: 700; color: var(--verde); }
+  .conectada-texto .situacao::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+  .conectada.alerta .situacao { color: var(--erro); }
+  .conectada-acoes { display: flex; gap: 8px; flex-wrap: wrap; }
+  .botao.perigo-leve { background: var(--branco); color: var(--erro); box-shadow: inset 0 0 0 1.5px var(--linha); padding: 10px 18px; font-size: 15px; }
+  .botao.perigo-leve:hover { box-shadow: inset 0 0 0 1.5px var(--erro); }
+  .final .bloqueio { margin: 12px 0 0; text-align: center; font-size: 15px; color: #6b4c00; font-weight: 700; }
+  .final .bloqueio a { color: var(--face-escuro); }
+
+  @media (max-width: 920px) {
+    .conexao { grid-template-columns: 1fr; }
+    .conexao-acao { border-left: 0; border-top: 1px solid var(--linha); }
+    .so-celular { display: flex; width: 100%; margin-top: 20px; padding: 16px 20px; font-size: 17px; }
+    .conexao-acao > .botao.face { display: none; }
+    .topo .acao-topo { margin-left: auto; }
+    .inicio { grid-template-columns: 1fr; gap: 32px; padding-top: 28px; }
+    .menu { display: none; }
+  }
+  @media (max-width: 600px) {
+    body { font-size: 16px; }
+    main { padding: 0 16px 64px; }
+    .topo .por-dentro { padding: 12px 16px; }
+    .semana { padding: 16px; border-radius: 18px; }
+    .dias { gap: 4px; }
+    .dia-nome { font-size: 11px; }
+    .dia-nome strong { font-size: 16px; }
+    .vaga { font-size: 0; }
+    .vaga .hora { font-size: 9px; padding: 0 4px; }
+    .passo { grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 24px 16px; }
+    .final { padding: 24px 16px; }
+    .soltar { padding: 20px; }
+    .soltar-botoes, .soltar-botoes .botao { width: 100%; }
+    .agenda-dia { grid-template-columns: 64px 56px minmax(0, 1fr); gap: 12px; }
+    .conexao-texto, .conexao-acao { padding: 24px 20px; }
+    .beneficios { grid-template-columns: 1fr; }
+    .conectada { padding: 20px; }
+    .chip-pagina { max-width: 150px; }
+    .etapas { font-size: 13px; }
+    .etapas li + li::before { width: 12px; }
+    .calendario { padding: 16px 12px; border-radius: 18px; }
+    .cal-topo h3 { font-size: 20px; }
+    .cal-nav { margin-left: 0; width: 100%; }
+    .cal-nav .hoje-btn { margin-left: auto; }
+    .cal-grade { gap: 4px; }
+    .cal-dia { padding: 0; gap: 4px; }
+    .cal-num { font-size: 14px; line-height: 22px; }
+    .cal-vaga { border-radius: 8px; font-size: 0; aspect-ratio: 1; }
+    .cal-vaga.livre { border-width: 1.5px; }
+    .cal-vaga .hora { font-size: 9px; left: 2px; bottom: 2px; padding: 0 3px; border-radius: 4px; }
+    .cal-vaga .mais { font-size: 9px; right: 2px; top: 2px; padding: 0 3px; }
+    .cal-legenda { gap: 12px; font-size: 13px; }
+    .grade { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .inicio .acoes .botao { flex: 1 1 auto; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+    html { scroll-behavior: auto; }
+  }
+</style>
+</head>
+<body>
+
+<header class="topo" id="topo">
+  <div class="por-dentro">
+    <a class="marca" href="#inicio"><span class="marca-icone" aria-hidden="true"><span></span></span>Vitrine Diária</a>
+    <nav class="menu" aria-label="Seções">
+      <a href="#configurar">Configurar</a>
+      <a href="#agenda">Agenda</a>
+      <a href="#midias">Minhas fotos e vídeos</a>
+    </nav>
+    <div class="acao-topo" id="topoConexao"></div>
+  </div>
+</header>
+
+<main>
+  <!-- ============ Início ============ -->
+  <section class="inicio" id="inicio">
+    <div>
+      <h1>Sua página no Facebook com post novo todo dia</h1>
+      <p class="apoio">Envie suas fotos, conte sobre o seu negócio e escolha o horário. A legenda é escrita por inteligência artificial e o Facebook publica sozinho.</p>
+      <div class="acoes">
+        <a class="botao principal" href="#configurar" id="ctaInicio">Começar agora</a>
+        <a class="botao contorno" href="#agenda">Ver minha agenda</a>
+      </div>
+    </div>
+
+    <div class="semana" aria-label="Posts dos próximos 7 dias">
+      <div class="semana-topo">
+        <h3>Próximos 7 dias</h3>
+        <span id="semanaResumo"></span>
+      </div>
+      <div class="dias" id="dias"></div>
+      <div class="semana-rodape"><span class="ponto" aria-hidden="true"></span><span id="semanaRodape">Carregando sua agenda…</span></div>
+    </div>
+  </section>
+
+  <!-- ============ Conectar Facebook ============ -->
+  <section id="conectar" aria-live="polite">
+    <div id="conexaoConteudo"></div>
+  </section>
+
+  <!-- ============ Configurar ============ -->
+  <section id="configurar">
+    <div class="cabeca-secao">
+      <div>
+        <h2>Configure em 3 passos</h2>
+        <p>Leva uns 2 minutos. Você pode voltar aqui quando quiser para mandar mais fotos ou trocar o horário.</p>
+      </div>
+    </div>
+
+    <div class="painel">
+      <div class="passo" id="passo1">
+        <div class="passo-num" aria-hidden="true">1</div>
+        <div>
+          <h3>Suas fotos e vídeos</h3>
+          <p class="dica">Escolha a pasta com o que você quer postar. Aceitamos fotos (.jpg, .png) e vídeos (.mp4, .mov).</p>
+          <div class="soltar" id="soltar">
+            <div class="soltar-texto">
+              <strong>Arraste a pasta para cá</strong>
+              <span>ou use os botões</span>
+            </div>
+            <div class="soltar-botoes">
+              <label class="botao principal" for="inputPasta">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+                Escolher pasta
+              </label>
+              <label class="botao leve" for="inputArquivos">Escolher arquivos</label>
+            </div>
+            <input class="oculto" type="file" id="inputPasta" webkitdirectory multiple>
+            <input class="oculto" type="file" id="inputArquivos" multiple accept=".jpg,.jpeg,.png,.mp4,.mov,image/jpeg,image/png,video/mp4,video/quicktime">
+          </div>
+          <div class="envio" id="envio"><div></div></div>
+          <div class="estado" id="estadoMidias" role="status"></div>
+          <div class="miniaturas" id="miniaturas"></div>
+        </div>
+      </div>
+
+      <div class="passo" id="passo2">
+        <div class="passo-num" aria-hidden="true">2</div>
+        <div>
+          <h3>Sobre o seu negócio</h3>
+          <p class="dica">Conte o que você vende, para quem, o jeito de falar com os clientes e o WhatsApp para contato. A inteligência artificial usa esse resumo para escrever as legendas.</p>
+          <textarea id="resumo" placeholder="Ex.: Loja da Ana, roupas femininas em Uberlândia. Peças do P ao GG, entrega no mesmo dia. Tom alegre e próximo. WhatsApp (34) 98888-0000."></textarea>
+          <div class="linha-acoes">
+            <button class="botao principal" id="salvarResumo" type="button">Salvar resumo</button>
+            <label class="botao leve" for="inputResumo">Enviar arquivo resumo.txt</label>
+            <input class="oculto" type="file" id="inputResumo" accept=".txt,text/plain">
+          </div>
+          <div class="estado" id="estadoResumo" role="status"></div>
+        </div>
+      </div>
+
+      <div class="passo" id="passo3">
+        <div class="passo-num" aria-hidden="true">3</div>
+        <div>
+          <h3>Horário dos posts</h3>
+          <p class="dica">Todo dia, nesse horário, sai 1 foto ou vídeo até acabar a pasta.</p>
+          <div class="horarios" id="horarios">
+            <button class="chip" type="button" data-h="08:00">08:00<small>manhã</small></button>
+            <button class="chip" type="button" data-h="12:00">12:00<small>almoço</small></button>
+            <button class="chip" type="button" data-h="18:00">18:00<small>fim do dia</small></button>
+            <button class="chip" type="button" data-h="20:00">20:00<small>noite</small></button>
+            <span class="outro-horario"><label for="horario">ou outro:</label><input type="time" id="horario" value="18:00"></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="final">
+        <button class="botao principal grande" id="agendar" type="button">Agendar meus posts</button>
+        <p class="bloqueio" id="bloqueio" hidden>Conecte sua Página do Facebook para agendar. <a href="#conectar">Conectar agora</a></p>
+        <p id="finalDica">O Facebook guarda os posts e publica na hora certa, mesmo com o computador desligado.</p>
+        <div class="progresso" id="progresso" aria-live="polite">
+          <div class="barra"><div id="barra"></div></div>
+          <div class="agora" id="agora"></div>
+          <ul class="resultado" id="resultado"></ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ Agenda ============ -->
+  <section id="agenda">
+    <div class="cabeca-secao">
+      <div>
+        <h2>Agenda</h2>
+        <p>O que vai sair e o que já saiu na sua página. Toque num post para ver os detalhes.</p>
+      </div>
+    </div>
+    <div class="calendario" id="calendario">
+      <div class="cal-topo">
+        <h3 id="calMes"></h3>
+        <span class="resumo-mes" id="calResumo"></span>
+        <div class="cal-nav">
+          <button type="button" id="calAnterior" aria-label="Mês anterior"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
+          <button type="button" class="hoje-btn" id="calHoje">Hoje</button>
+          <button type="button" id="calProximo" aria-label="Próximo mês"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+        </div>
+      </div>
+      <div class="cal-grade" id="calGrade" role="grid"></div>
+      <div class="cal-legenda" aria-hidden="true">
+        <span><i class="l-hoje"></i>Hoje</span>
+        <span><i class="l-agendado"></i>Agendado</span>
+        <span><i class="l-publicado"></i>Publicado</span>
+        <span><i class="l-livre"></i>Dia livre</span>
+      </div>
+      <p class="cal-dica" id="calDica"></p>
+    </div>
+  </section>
+
+  <!-- ============ Mídias ============ -->
+  <section id="midias">
+    <div class="cabeca-secao">
+      <div>
+        <h2>Minhas fotos e vídeos</h2>
+        <p>Quer escolher o dia de um post específico ou ajustar a legenda? Toque numa foto nova.</p>
+      </div>
+      <div class="abas" id="abas" role="group" aria-label="Filtrar">
+        <button class="aba" type="button" data-f="todas" aria-pressed="true">Todas</button>
+        <button class="aba" type="button" data-f="nova" aria-pressed="false">Novas</button>
+        <button class="aba" type="button" data-f="agendado" aria-pressed="false">Agendadas</button>
+        <button class="aba" type="button" data-f="publicado" aria-pressed="false">Publicadas</button>
+      </div>
+    </div>
+    <div class="grade" id="grade"></div>
+  </section>
+</main>
+
+<footer>Vitrine Diária roda no seu computador. Suas fotos ficam na pasta de mídias do agente.</footer>
+
+<!-- Gaveta de edição de um post -->
+<div class="fundo" id="fundo"></div>
+<aside class="gaveta" id="gaveta" role="dialog" aria-modal="true" aria-labelledby="gavetaTitulo" aria-hidden="true">
+  <div class="gaveta-topo">
+    <h3 id="gavetaTitulo">Post</h3>
+    <button class="fechar" id="fechar" type="button" aria-label="Fechar">×</button>
+  </div>
+  <div class="gaveta-corpo" id="gavetaCorpo"></div>
+  <div class="gaveta-rodape" id="gavetaRodape"></div>
+</aside>
+
+<div class="aviso" id="aviso" role="status"></div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const EXTENSOES = [".jpg", ".jpeg", ".png", ".mp4", ".mov"];
+const ROTULO = { nova: "Nova", agendado: "Agendada", publicado: "Publicada", publicando: "Verificar" };
+const DIAS_SEMANA = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const urlMidia = (nome) => "/midia/" + encodeURIComponent(nome);
+const ehVideo = (nome) => /\.(mp4|mov)$/i.test(nome);
+const pad = (n) => String(n).padStart(2, "0");
+const mesmoDia = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+
+let midias = [];
+let resumoSalvo = "";
+let horarioEscolhido = "18:00";
+let filtro = "todas";
+let ultimaAgenda = new Set();
+
+/* ---------- utilidades ---------- */
+async function api(url, opcoes) {
+  const r = await fetch(url, opcoes);
+  const dados = await r.json().catch(() => ({ erro: `Erro ${r.status} no servidor.` }));
+  if (!r.ok || dados.erro) throw new Error(dados.erro || `Erro ${r.status} no servidor.`);
+  return dados;
+}
+const postJSON = (url, corpo) => api(url, { method: "POST", headers: { "Content-Type": "application/json", "X-Vitrine": "1" }, body: JSON.stringify(corpo) });
+
+let timerAviso;
+function avisar(texto, erro = false) {
+  const el = $("#aviso");
+  el.textContent = texto;
+  el.classList.toggle("erro", erro);
+  el.classList.add("visivel");
+  clearTimeout(timerAviso);
+  timerAviso = setTimeout(() => el.classList.remove("visivel"), erro ? 6000 : 3500);
+}
+function miniatura(nome, extra = "") {
+  return ehVideo(nome)
+    ? `<video src="${urlMidia(nome)}#t=0.5" preload="metadata" muted playsinline ${extra}></video>`
+    : `<img src="${urlMidia(nome)}" alt="" loading="lazy" ${extra}>`;
+}
+function dataLonga(d) {
+  return `${d.getDate()} de ${MESES[d.getMonth()]}, ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+function quandoRelativo(d) {
+  const hoje = new Date();
+  const amanha = new Date(); amanha.setDate(hoje.getDate() + 1);
+  const hora = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  if (mesmoDia(d, hoje)) return `hoje às ${hora}`;
+  if (mesmoDia(d, amanha)) return `amanhã às ${hora}`;
+  return `${DIAS_SEMANA[d.getDay()]}, ${d.getDate()} de ${MESES[d.getMonth()]} às ${hora}`;
+}
+const contar = (st) => midias.filter((m) => m.status === st).length;
+const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+
+/* ---------- carregar tudo ---------- */
+async function carregar() {
+  try {
+    const [cfg, lista] = await Promise.all([api("/api/config"), api("/api/midias")]);
+    midias = lista.midias.map((m) => ({ ...m, data: m.data_agendada ? new Date(m.data_agendada) : null }));
+    resumoSalvo = cfg.resumo.trim();
+    if (!document.activeElement || document.activeElement.id !== "resumo") $("#resumo").value = resumoSalvo;
+    if (cfg.horario) escolherHorario(cfg.horario);
+    desenharTudo();
+  } catch (e) {
+    $("#semanaRodape").textContent = e.message;
+    avisar(e.message, true);
+  }
+}
+function desenharTudo() {
+  desenharSemana();
+  desenharPassos();
+  desenharAgenda();
+  desenharGrade();
+}
+
+/* ---------- semana (início) ---------- */
+function desenharSemana() {
+  const hoje = new Date();
+  const agendados = midias.filter((m) => m.status === "agendado" && m.data);
+  const novos = new Set();
+  let html = "";
+  for (let i = 0; i < 7; i++) {
+    const dia = new Date(hoje); dia.setDate(hoje.getDate() + i);
+    const post = agendados.find((m) => mesmoDia(m.data, dia));
+    const chave = post ? post.nome : "";
+    if (post && !ultimaAgenda.has(chave) && ultimaAgenda.size) novos.add(chave);
+    html += `<div class="dia ${i === 0 ? "hoje" : ""}">
+      <div class="dia-nome">${i === 0 ? "hoje" : DIAS_SEMANA[dia.getDay()]}<strong>${dia.getDate()}</strong></div>
+      ${post
+        ? `<div class="vaga cheia ${novos.has(chave) ? "chegou" : ""}" style="animation-delay:${i * 60}ms" title="${esc(post.nome)}">${miniatura(post.nome)}<span class="hora">${pad(post.data.getHours())}:${pad(post.data.getMinutes())}</span></div>`
+        : `<div class="vaga">livre</div>`}
+    </div>`;
+  }
+  $("#dias").innerHTML = html;
+  ultimaAgenda = new Set(agendados.map((m) => m.nome));
+
+  const futuros = agendados.filter((m) => m.data > new Date()).sort((a, b) => a.data - b.data);
+  const novas = contar("nova");
+  $("#semanaResumo").textContent = futuros.length ? `${plural(futuros.length, "post agendado", "posts agendados")} no total` : "";
+  if (futuros.length) {
+    $("#semanaRodape").textContent = `Próximo post: ${quandoRelativo(futuros[0].data)}`;
+    $("#ctaInicio").textContent = novas ? "Agendar mais posts" : "Enviar mais fotos";
+  } else if (novas) {
+    $("#semanaRodape").textContent = `${plural(novas, "foto ou vídeo esperando", "fotos e vídeos esperando")} para ser agendados.`;
+    $("#ctaInicio").textContent = "Agendar meus posts";
+  } else {
+    $("#semanaRodape").textContent = "Sua semana está livre. Envie fotos para começar.";
+    $("#ctaInicio").textContent = "Começar agora";
+  }
+  if (!paginaPronta()) {
+    $("#ctaInicio").textContent = conexao.precisa_reconectar ? "Reconectar minha Página" : "Conectar minha Página";
+    $("#ctaInicio").href = "#conectar";
+  }
+}
+
+/* ---------- passos ---------- */
+function desenharPassos() {
+  const total = midias.length, novas = contar("nova");
+  $("#passo1").classList.toggle("feito", novas > 0 || contar("agendado") > 0);
+  $("#estadoMidias").className = "estado";
+  $("#estadoMidias").textContent = total
+    ? `${plural(novas, "nova", "novas")} para agendar, ${plural(contar("agendado"), "agendada", "agendadas")}, ${plural(contar("publicado"), "publicada", "publicadas")}`
+    : "";
+  const novasLista = midias.filter((m) => m.status === "nova");
+  $("#miniaturas").innerHTML = novasLista.slice(0, 10).map((m) => miniatura(m.nome)).join("")
+    + (novasLista.length > 10 ? `<div class="mais">+${novasLista.length - 10}</div>` : "");
+
+  $("#passo2").classList.toggle("feito", !!resumoSalvo);
+  if (resumoSalvo && !$("#estadoResumo").textContent) {
+    $("#estadoResumo").className = "estado";
+    $("#estadoResumo").textContent = "Resumo salvo";
+  }
+  $("#passo3").classList.toggle("feito", !!horarioEscolhido);
+
+  const qtd = Math.min(novas, 30);
+  const botao = $("#agendar");
+  if (!$("#progresso").dataset.rodando) {
+    botao.textContent = qtd ? `Agendar ${qtd} post${qtd > 1 ? "s" : ""}, todo dia às ${horarioEscolhido}` : "Agendar meus posts";
+  }
+  $("#finalDica").textContent = novas > 30
+    ? "O Facebook aceita agendar até 30 dias à frente. As fotos que sobrarem ficam para a próxima vez."
+    : "O Facebook guarda os posts e publica na hora certa, mesmo com o computador desligado.";
+}
+
+/* ---------- passo 1: envio de fotos ---------- */
+async function enviarArquivos(arquivos) {
+  const validos = arquivos.filter((f) => EXTENSOES.some((x) => f.name.toLowerCase().endsWith(x)));
+  const est = $("#estadoMidias");
+  if (!validos.length) {
+    est.className = "estado erro";
+    est.textContent = "Não achei fotos (.jpg, .png) nem vídeos (.mp4, .mov) nessa pasta.";
+    return;
+  }
+  const barra = $("#envio");
+  barra.style.display = "block";
+  let ok = 0, erros = 0;
+  for (const [i, f] of validos.entries()) {
+    est.className = "estado";
+    est.textContent = `Enviando ${i + 1} de ${validos.length}…`;
+    try { await api(`/api/upload?nome=${encodeURIComponent(f.name)}`, { method: "POST", headers: { "X-Vitrine": "1" }, body: f }); ok++; }
+    catch { erros++; }
+    barra.firstElementChild.style.width = `${((i + 1) / validos.length) * 100}%`;
+  }
+  setTimeout(() => { barra.style.display = "none"; barra.firstElementChild.style.width = "0"; }, 600);
+  await carregar();
+  if (erros) {
+    est.className = "estado erro";
+    est.textContent = `${plural(ok, "arquivo enviado", "arquivos enviados")}, ${plural(erros, "falhou", "falharam")}. Escolha esses arquivos de novo`;
+  } else {
+    avisar(plural(ok, "arquivo enviado", "arquivos enviados"));
+  }
+}
+$("#inputPasta").addEventListener("change", (e) => { enviarArquivos([...e.target.files]); e.target.value = ""; });
+$("#inputArquivos").addEventListener("change", (e) => { enviarArquivos([...e.target.files]); e.target.value = ""; });
+
+// Arrastar pasta ou arquivos: percorre subpastas.
+function lerEntrada(entrada) {
+  return new Promise((ok) => {
+    if (entrada.isFile) return entrada.file((f) => ok([f]), () => ok([]));
+    if (!entrada.isDirectory) return ok([]);
+    const leitor = entrada.createReader(), todos = [];
+    const ler = () => leitor.readEntries(async (lote) => {
+      if (!lote.length) return ok((await Promise.all(todos.map(lerEntrada))).flat());
+      todos.push(...lote); ler();
+    }, () => ok([]));
+    ler();
+  });
+}
+const soltar = $("#soltar");
+["dragenter", "dragover"].forEach((ev) => soltar.addEventListener(ev, (e) => { e.preventDefault(); soltar.classList.add("arrastando"); }));
+["dragleave", "drop"].forEach((ev) => soltar.addEventListener(ev, () => soltar.classList.remove("arrastando")));
+soltar.addEventListener("drop", async (e) => {
+  e.preventDefault();
+  const entradas = [...e.dataTransfer.items].map((i) => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean);
+  const arquivos = entradas.length ? (await Promise.all(entradas.map(lerEntrada))).flat() : [...e.dataTransfer.files];
+  enviarArquivos(arquivos);
+});
+
+/* ---------- passo 2: resumo ---------- */
+async function salvarResumo(texto, origem) {
+  const est = $("#estadoResumo");
+  if (!texto.trim()) {
+    est.className = "estado erro";
+    est.textContent = "Escreva o resumo do seu negócio antes de salvar.";
+    return;
+  }
+  try {
+    await postJSON("/api/resumo", { texto });
+    resumoSalvo = texto.trim();
+    $("#resumo").value = texto.trim();
+    est.className = "estado";
+    est.textContent = origem ? `Resumo salvo (${origem})` : "Resumo salvo";
+    desenharPassos();
+  } catch (e) {
+    est.className = "estado erro";
+    est.textContent = e.message;
+  }
+}
+$("#salvarResumo").addEventListener("click", () => salvarResumo($("#resumo").value));
+$("#inputResumo").addEventListener("change", async (e) => {
+  const f = e.target.files[0];
+  e.target.value = "";
+  if (f) salvarResumo(await f.text(), f.name);
+});
+$("#resumo").addEventListener("input", () => {
+  const mudou = $("#resumo").value.trim() !== resumoSalvo;
+  $("#estadoResumo").textContent = mudou ? "" : (resumoSalvo ? "Resumo salvo" : "");
+  $("#estadoResumo").className = "estado";
+  $("#passo2").classList.toggle("feito", !!resumoSalvo && !mudou);
+});
+
+/* ---------- passo 3: horário ---------- */
+function escolherHorario(h) {
+  horarioEscolhido = h;
+  $("#horario").value = h;
+  document.querySelectorAll(".chip").forEach((c) => c.setAttribute("aria-pressed", c.dataset.h === h ? "true" : "false"));
+  desenharPassos();
+}
+$("#horarios").addEventListener("click", (e) => { const c = e.target.closest(".chip"); if (c) escolherHorario(c.dataset.h); });
+$("#horario").addEventListener("change", (e) => { if (e.target.value) escolherHorario(e.target.value); });
+
+/* ---------- agendar todos ---------- */
+$("#agendar").addEventListener("click", async () => {
+  if (!paginaPronta()) { avisar("Conecte sua Página do Facebook antes de agendar.", true); return document.getElementById("conectar").scrollIntoView(); }
+  const novas = contar("nova");
+  if (!novas) { avisar("Envie fotos ou vídeos novos no passo 1.", true); return location.hash = "#passo1"; }
+  if ($("#resumo").value.trim() && $("#resumo").value.trim() !== resumoSalvo) await salvarResumo($("#resumo").value);
+  if (!resumoSalvo) { avisar("Escreva e salve o resumo do seu negócio no passo 2.", true); return $("#resumo").focus(); }
+  try {
+    await postJSON("/api/agendar_diario", { horario: horarioEscolhido });
+    acompanhar();
+  } catch (e) {
+    avisar(e.message, true);
+    carregarConexao();
+  }
+});
+
+async function acompanhar() {
+  const caixa = $("#progresso"), botao = $("#agendar");
+  caixa.style.display = "block";
+  caixa.dataset.rodando = "1";
+  botao.disabled = true;
+  botao.textContent = "Agendando…";
+  let p;
+  try { p = await api("/api/progresso"); } catch { return setTimeout(acompanhar, 2000); }
+
+  const total = Math.max(p.total, p.feitos, 1);
+  $("#barra").style.width = `${(p.feitos / total) * 100}%`;
+  $("#resultado").innerHTML = p.resultados.map((r) => `<li class="${r.ok ? "" : "erro"}">${r.ok ? "" : "Não deu: "}${esc(r.mensagem)}</li>`).reverse().join("");
+
+  if (p.rodando) {
+    $("#agora").textContent = p.atual ? `Escrevendo a legenda e enviando: ${p.atual}` : "Preparando…";
+    // Atualiza a semana ao vivo para os posts irem aparecendo.
+    if (p.feitos) api("/api/midias").then((l) => { midias = l.midias.map((m) => ({ ...m, data: m.data_agendada ? new Date(m.data_agendada) : null })); desenharSemana(); }).catch(() => {});
+    return setTimeout(acompanhar, 2000);
+  }
+  const ok = p.resultados.filter((r) => r.ok).length, falhas = p.resultados.length - ok;
+  $("#agora").textContent = (ok ? `${plural(ok, "post agendado", "posts agendados")}.` : "Nenhum post foi agendado.")
+    + (falhas ? ` ${plural(falhas, "mídia falhou e continua como nova", "mídias falharam e continuam como novas")}. Clique em agendar de novo para tentar outra vez.` : "")
+    + (p.aviso ? ` ${p.aviso}` : "");
+  delete caixa.dataset.rodando;
+  botao.disabled = false;
+  await carregar();
+  if (ok) avisar(plural(ok, "post agendado", "posts agendados"));
+}
+
+/* ---------- agenda: calendário do mês ---------- */
+const MESES_LONGOS = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+let mesVisto = (() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); })();
+
+function desenharAgenda() {
+  const hoje = new Date();
+  const inicioHoje = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate());
+  const limite = new Date(inicioHoje); limite.setDate(limite.getDate() + 30);
+  const posts = midias.filter((m) => (m.status === "agendado" || m.status === "publicado") && m.data)
+    .map((m) => ({ ...m, status: m.status === "agendado" && m.data <= hoje ? "publicado" : m.status }))
+    .sort((a, b) => a.data - b.data);
+  const porDia = new Map();
+  posts.forEach((m) => {
+    const chave = `${m.data.getFullYear()}-${m.data.getMonth()}-${m.data.getDate()}`;
+    if (!porDia.has(chave)) porDia.set(chave, []);
+    porDia.get(chave).push(m);
+  });
+
+  const ano = mesVisto.getFullYear(), mes = mesVisto.getMonth();
+  $("#calMes").textContent = `${MESES_LONGOS[mes]} de ${ano}`;
+  const doMes = posts.filter((m) => m.data.getFullYear() === ano && m.data.getMonth() === mes);
+  const agendadosMes = doMes.filter((m) => m.status === "agendado").length;
+  const publicadosMes = doMes.length - agendadosMes;
+  $("#calResumo").textContent = doMes.length
+    ? [agendadosMes && plural(agendadosMes, "agendado", "agendados"), publicadosMes && plural(publicadosMes, "publicado", "publicados")].filter(Boolean).join(", ")
+    : "nenhum post neste mês";
+
+  // De domingo da 1ª semana até sábado da última.
+  const primeiro = new Date(ano, mes, 1);
+  const inicio = new Date(primeiro); inicio.setDate(1 - primeiro.getDay());
+  const ultimo = new Date(ano, mes + 1, 0);
+  const fim = new Date(ultimo); fim.setDate(ultimo.getDate() + (6 - ultimo.getDay()));
+
+  let html = DIAS_SEMANA.map((d) => `<div class="cal-semana" role="columnheader">${d}</div>`).join("");
+  for (const dia = new Date(inicio); dia <= fim; dia.setDate(dia.getDate() + 1)) {
+    const chave = `${dia.getFullYear()}-${dia.getMonth()}-${dia.getDate()}`;
+    const doDia = porDia.get(chave) || [];
+    const ehHoje = mesmoDia(dia, hoje);
+    const passado = dia < inicioHoje;
+    const classes = ["cal-dia", dia.getMonth() !== mes && "fora", ehHoje && "hoje", passado && "passado"].filter(Boolean).join(" ");
+    const rotulo = `${dia.getDate()} de ${MESES_LONGOS[dia.getMonth()]}`;
+    let vaga;
+    if (doDia.length) {
+      const m = doDia[0];
+      const hora = `${pad(m.data.getHours())}:${pad(m.data.getMinutes())}`;
+      vaga = `<button class="cal-vaga cheia ${m.status}" type="button" data-nome="${esc(m.nome)}"
+        aria-label="${rotulo}: ${m.status === "agendado" ? "agendado" : "publicado"} às ${hora}">${miniatura(m.nome)}<span class="hora">${hora}</span>${doDia.length > 1 ? `<span class="mais">+${doDia.length - 1}</span>` : ""}</button>`;
+    } else if (!passado && dia <= limite) {
+      vaga = `<div class="cal-vaga livre" aria-label="${rotulo}: livre">livre</div>`;
+    } else {
+      vaga = `<div class="cal-vaga vazia" aria-hidden="true"></div>`;
+    }
+    html += `<div class="${classes}" role="gridcell"><div class="cal-num">${dia.getDate()}</div>${vaga}</div>`;
+  }
+  $("#calGrade").innerHTML = html;
+
+  const mesAtual = new Date(hoje.getFullYear(), hoje.getMonth(), 1);
+  const mesLimite = new Date(limite.getFullYear(), limite.getMonth(), 1);
+  $("#calProximo").disabled = mesVisto >= mesLimite && !posts.some((m) => m.data >= new Date(ano, mes + 1, 1));
+  $("#calHoje").disabled = mesVisto.getTime() === mesAtual.getTime();
+  const futuros = posts.filter((m) => m.status === "agendado");
+  $("#calDica").textContent = futuros.length
+    ? `Próximo post: ${quandoRelativo(futuros[0].data)}. O Facebook aceita agendar até 30 dias à frente.`
+    : "Nenhum post agendado. Use o botão Agendar em Configurar para preencher os dias livres.";
+}
+function mudarMes(delta) {
+  mesVisto = new Date(mesVisto.getFullYear(), mesVisto.getMonth() + delta, 1);
+  desenharAgenda();
+}
+$("#calAnterior").addEventListener("click", () => mudarMes(-1));
+$("#calProximo").addEventListener("click", () => mudarMes(1));
+$("#calHoje").addEventListener("click", () => { const d = new Date(); mesVisto = new Date(d.getFullYear(), d.getMonth(), 1); desenharAgenda(); });
+$("#calGrade").addEventListener("click", (e) => { const b = e.target.closest(".cal-vaga.cheia"); if (b) abrirGaveta(b.dataset.nome); });
+
+/* ---------- mídias ---------- */
+function desenharGrade() {
+  document.querySelectorAll(".aba").forEach((a) => {
+    const f = a.dataset.f;
+    const n = f === "todas" ? midias.length : contar(f);
+    a.innerHTML = `${a.textContent.replace(/\s*\d+$/, "").trim()}<span class="conta">${n}</span>`;
+  });
+  const ordem = { nova: 0, publicando: 1, agendado: 2, publicado: 3 };
+  const lista = midias.filter((m) => filtro === "todas" || m.status === filtro)
+    .sort((x, y) => (ordem[x.status] - ordem[y.status]) || ((x.data || 0) - (y.data || 0)) || x.nome.localeCompare(y.nome));
+  if (!midias.length) {
+    $("#grade").innerHTML = `<div class="vazio" style="grid-column:1/-1"><strong>Sua pasta está vazia</strong>Envie fotos e vídeos no passo 1 para eles aparecerem aqui.<br><a class="botao principal" href="#passo1">Enviar fotos</a></div>`;
+    return;
+  }
+  if (!lista.length) {
+    $("#grade").innerHTML = `<div class="vazio" style="grid-column:1/-1">Nada por aqui neste filtro.</div>`;
+    return;
+  }
+  $("#grade").innerHTML = lista.map((m) => `<button class="item" type="button" data-nome="${esc(m.nome)}">
+      <div class="foto">${miniatura(m.nome)}${m.video ? '<span class="tipo-video">vídeo</span>' : ""}</div>
+      <div class="rodape"><span class="selo ${m.status}">${ROTULO[m.status] || m.status}${m.status === "agendado" && m.data ? `: ${m.data.getDate()}/${pad(m.data.getMonth() + 1)}` : ""}</span><span class="nome">${esc(m.nome)}</span></div>
+    </button>`).join("");
+}
+$("#abas").addEventListener("click", (e) => {
+  const a = e.target.closest(".aba");
+  if (!a) return;
+  filtro = a.dataset.f;
+  document.querySelectorAll(".aba").forEach((b) => b.setAttribute("aria-pressed", b === a ? "true" : "false"));
+  desenharGrade();
+});
+$("#grade").addEventListener("click", (e) => { const b = e.target.closest(".item"); if (b) abrirGaveta(b.dataset.nome); });
+
+/* ---------- gaveta: um post ---------- */
+let voltarFoco = null;
+function fecharGaveta() {
+  $("#gaveta").classList.remove("aberta");
+  $("#gaveta").setAttribute("aria-hidden", "true");
+  $("#fundo").classList.remove("aberto");
+  document.body.style.overflow = "";
+  $("#gavetaCorpo").querySelectorAll("video").forEach((v) => v.pause());
+  if (voltarFoco) voltarFoco.focus();
+}
+$("#fechar").addEventListener("click", fecharGaveta);
+$("#fundo").addEventListener("click", fecharGaveta);
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && $("#gaveta").classList.contains("aberta")) fecharGaveta(); });
+
+function abrirGaveta(nome) {
+  const m = midias.find((x) => x.nome === nome);
+  if (!m) return;
+  voltarFoco = document.activeElement;
+  $("#gavetaTitulo").textContent = m.status === "nova" ? "Agendar este post" : "Detalhes do post";
+  const previa = m.video ? `<video src="${urlMidia(nome)}" controls playsinline></video>` : `<img src="${urlMidia(nome)}" alt="">`;
+
+  if (m.status !== "nova") {
+    const texto = m.status === "agendado" ? `Vai sair ${quandoRelativo(m.data)}.`
+      : m.status === "publicado" ? (m.data ? `Saiu ${quandoRelativo(m.data)}.` : "Já está na sua página.")
+      : "O envio começou mas não foi confirmado. Confira na sua página do Facebook se o post apareceu.";
+    $("#gavetaCorpo").innerHTML = `<div class="previa">${previa}</div>
+      <div class="info-post"><span class="selo ${m.status}">${ROTULO[m.status]}</span><p>${texto}</p>
+      ${m.status === "agendado" ? "<p>Para mudar ou cancelar, use o Planejador do Meta Business Suite.</p>" : ""}</div>`;
+    $("#gavetaRodape").innerHTML = `<button class="botao leve" type="button" id="gFechar">Fechar</button>`;
+    $("#gFechar").addEventListener("click", fecharGaveta);
+  } else {
+    const agora = new Date();
+    const min = new Date(agora.getTime() + 11 * 60000), max = new Date(agora.getTime() + 30 * 86400000);
+    const sugestao = new Date(agora); sugestao.setDate(agora.getDate() + 1);
+    const [hh, mm] = horarioEscolhido.split(":"); sugestao.setHours(+hh, +mm, 0, 0);
+    const local = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    $("#gavetaCorpo").innerHTML = `<div class="previa">${previa}</div>
+      <label for="gLegenda">Legenda</label>
+      <textarea id="gLegenda" placeholder="Toque em “Escrever com IA” ou escreva do seu jeito."></textarea>
+      <div class="contador" id="gContador">0 caracteres</div>
+      <div class="linha-acoes"><button class="botao leve" type="button" id="gIA">Escrever com IA</button>
+        <input type="text" id="gAjuste" placeholder="Pedido extra (opcional): mais curta…" style="flex:1 1 180px;border:1.5px solid var(--linha);border-radius:999px;padding:10px 16px"></div>
+      <label for="gData">Quando publicar</label>
+      <input type="datetime-local" id="gData" min="${local(min)}" max="${local(max)}" value="${local(sugestao)}" style="width:100%">`;
+    $("#gavetaRodape").innerHTML = `<button class="botao principal" type="button" id="gAgendar">Agendar este post</button>
+      <button class="botao leve" type="button" id="gAgora">Publicar agora</button>`;
+    const leg = $("#gLegenda");
+    leg.addEventListener("input", () => ($("#gContador").textContent = `${leg.value.length} caracteres`));
+    $("#gIA").addEventListener("click", async () => {
+      const b = $("#gIA"); b.disabled = true; b.textContent = "Escrevendo…";
+      try {
+        const { legenda } = await postJSON("/api/legenda", { nome, instrucoes: $("#gAjuste").value });
+        leg.value = legenda; leg.dispatchEvent(new Event("input"));
+      } catch (e) { avisar(e.message, true); }
+      b.disabled = false; b.textContent = "Escrever de novo";
+    });
+    const enviar = async (agendar) => {
+      if (!paginaPronta()) { fecharGaveta(); avisar("Conecte sua Página do Facebook antes de agendar.", true); return document.getElementById("conectar").scrollIntoView(); }
+      const legenda = leg.value.trim();
+      if (!legenda) { avisar("Escreva a legenda ou toque em “Escrever com IA”.", true); return leg.focus(); }
+      let data_hora = null;
+      if (agendar) {
+        data_hora = $("#gData").value;
+        const d = new Date(data_hora);
+        if (!data_hora || d - Date.now() < 10 * 60000) return avisar("Escolha um horário pelo menos 10 minutos à frente.", true);
+        if (d - Date.now() > 30 * 86400000) return avisar("O Facebook só aceita agendar até 30 dias à frente.", true);
+      } else if (!confirm("Publicar agora na sua página do Facebook?")) return;
+      const b = agendar ? $("#gAgendar") : $("#gAgora");
+      const texto = b.textContent; b.disabled = true; b.textContent = "Enviando…";
+      try {
+        const { mensagem } = await postJSON("/api/publicar", { nome, legenda, data_hora });
+        fecharGaveta();
+        await carregar();
+        avisar(agendar ? "Post agendado" : "Post publicado");
+        console.info(mensagem);
+      } catch (e) {
+        avisar(e.message, true);
+        b.disabled = false; b.textContent = texto;
+      }
+    };
+    $("#gAgendar").addEventListener("click", () => enviar(true));
+    $("#gAgora").addEventListener("click", () => enviar(false));
+  }
+  $("#gaveta").classList.add("aberta");
+  $("#gaveta").setAttribute("aria-hidden", "false");
+  $("#fundo").classList.add("aberto");
+  document.body.style.overflow = "hidden";
+  setTimeout(() => $("#fechar").focus(), 50);
+}
+
+/* ---------- menu: realce da seção visível ---------- */
+window.addEventListener("scroll", () => $("#topo").classList.toggle("rolou", scrollY > 8), { passive: true });
+const links = [...document.querySelectorAll(".menu a")];
+const observador = new IntersectionObserver((entradas) => {
+  entradas.forEach((en) => {
+    if (en.isIntersecting) links.forEach((l) => l.classList.toggle("ativo", l.getAttribute("href") === `#${en.target.id}`));
+  });
+}, { rootMargin: "-45% 0px -50% 0px" });
+["inicio", "conectar", "configurar", "agenda", "midias"].forEach((id) => observador.observe(document.getElementById(id)));
+
+
+/* ---------- conexão com a Página do Facebook ---------- */
+const ICONE_LINK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.07 0l3-3a5 5 0 0 0-7.07-7.07l-1.5 1.5"/><path d="M14 11a5 5 0 0 0-7.07 0l-3 3a5 5 0 0 0 7.07 7.07l1.5-1.5"/></svg>';
+const ICONE_OK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+const ic = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const BENEFICIOS = [
+  [ic('<path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/>'), "Publicações automáticas", "Seus posts saem sozinhos, sem você abrir o Facebook"],
+  [ic('<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>'), "Agendamento de conteúdos", "Escolha o dia e a hora de cada post"],
+  [ic('<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>'), "Economia de tempo", "A legenda é escrita para você"],
+  [ic('<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>'), "Você no controle", "Veja tudo o que foi agendado e desconecte quando quiser"],
+];
+const CONFIANCA = [
+  "Não pedimos sua senha do Facebook",
+  "Você escolhe qual Página conectar",
+  "Pedimos só permissão para ver suas Páginas e publicar nelas",
+  "Você pode desconectar a qualquer momento",
+];
+let conexao = { configurado: true, conectado: false };
+let situacaoRetorno = new URLSearchParams(location.search).get("conexao");
+if (situacaoRetorno) history.replaceState(null, "", location.pathname + location.hash);
+
+const paginaPronta = () => conexao.conectado && !conexao.precisa_reconectar;
+const fotoPagina = (url, classe) => url ? `<img class="${classe}" src="${esc(url)}" alt="" referrerpolicy="no-referrer" onerror="this.removeAttribute('src')">` : `<span class="${classe} sem-foto" aria-hidden="true"></span>`;
+
+function etapas(atual) {
+  const nomes = ["Conectar", "Autorizar no Facebook", "Pronto"];
+  return `<ol class="etapas" aria-label="Etapas da conexão">${nomes.map((n, i) =>
+    `<li class="${i < atual ? "feita" : i === atual ? "atual" : ""}" ${i === atual ? 'aria-current="step"' : ""}><b>${i < atual ? "✓" : i + 1}</b>${n}</li>`).join("")}</ol>`;
+}
+function blocoAjuda() {
+  return `<details class="ajuda-conexao"><summary>Teve problema para conectar?</summary><ol>
+    <li>Use a conta do Facebook que administra a Página do seu negócio.</li>
+    <li>Na janela do Facebook, marque a Página que você quer usar e deixe as permissões ligadas.</li>
+    <li>Se escolheu a Página errada, clique em conectar de novo e depois em “Editar acesso” para trocar.</li>
+    <li>Para ver ou remover o acesso pelo próprio Facebook: Configurações e privacidade, Configurações, Integrações comerciais. <a href="https://www.facebook.com/settings?tab=business_tools" target="_blank" rel="noopener">Abrir no Facebook</a></li>
+    <li>Ainda com dúvida? <a href="https://www.facebook.com/help/" target="_blank" rel="noopener">Central de Ajuda do Facebook</a></li>
+  </ol></details>`;
+}
+
+function desenharConexao(erro) {
+  const alvo = $("#conexaoConteudo");
+  const topo = $("#topoConexao");
+
+  if (!conexao.configurado) {
+    topo.innerHTML = "";
+    alvo.innerHTML = `<div class="conexao uma-coluna"><div class="conexao-texto">${etapas(0)}
+      <h2>Conecte sua Página do Facebook</h2>
+      <p>A conexão com o Facebook ainda não foi ativada neste computador.</p>
+      <p class="faixa info">Para quem cuida do sistema: coloque <b>FACEBOOK_APP_ID</b> e <b>FACEBOOK_APP_SECRET</b> no arquivo .env e reinicie o painel.</p>
+      </div></div>`;
+    return;
+  }
+
+  if (conexao.conectado) {
+    const p = conexao.pagina || {};
+    const alerta = conexao.precisa_reconectar;
+    topo.innerHTML = `<a class="chip-pagina ${alerta ? "alerta" : ""}" href="#conectar" title="${alerta ? "Reconecte sua Página" : "Página conectada"}">${fotoPagina(p.foto, "")}<span>${esc(p.nome)}</span><i class="luz" aria-hidden="true"></i></a>`;
+    const desde = conexao.conectado_em ? new Date(conexao.conectado_em) : null;
+    alvo.innerHTML = `<div class="conectada ${alerta ? "alerta" : ""}">
+      ${fotoPagina(p.foto, "foto-pagina")}
+      <div class="conectada-texto">
+        ${situacaoRetorno === "ok" && !alerta ? `<div style="margin-bottom:12px">${etapas(3)}</div>` : ""}
+        <h2>${alerta ? "Reconecte sua Página" : situacaoRetorno === "ok" ? "Página conectada com sucesso!" : "Página conectada"}</h2>
+        <div class="nome-pagina">${esc(p.nome)}</div>
+        <div class="situacao">${alerta ? "A conexão expirou ou foi removida no Facebook. Os posts não serão publicados até você reconectar"
+          : `Ativa, pronta para publicar${desde ? ` (desde ${desde.getDate()} de ${MESES[desde.getMonth()]})` : ""}`}</div>
+      </div>
+      <div class="conectada-acoes">
+        ${alerta ? `<a class="botao face" href="/conectar/facebook">${ICONE_LINK}Conectar de novo</a>` : `<button class="botao leve" type="button" id="trocarPagina">Trocar Página</button>`}
+        <button class="botao perigo-leve" type="button" id="desconectar">Desconectar</button>
+      </div>
+    </div>`;
+    if (!alerta) $("#trocarPagina").addEventListener("click", trocarPagina);
+    $("#desconectar").addEventListener("click", desconectar);
+    return;
+  }
+
+  topo.innerHTML = `<a class="botao face pequeno" href="#conectar">Conectar Facebook</a>`;
+
+  if (conexao.paginas && conexao.paginas.length) {
+    alvo.innerHTML = `<div class="conexao uma-coluna"><div class="conexao-texto">${etapas(1)}
+      <h2>Qual Página você quer usar?</h2>
+      <p>Você autorizou mais de uma Página. Escolha a que vai receber os posts. Dá para trocar depois.</p>
+      <form id="formPagina"><div class="paginas">${conexao.paginas.map((p, i) => `
+        <label class="pagina-opcao">${fotoPagina(p.foto, "")}<strong>${esc(p.nome)}</strong>
+        <input type="radio" name="pagina" value="${esc(p.id)}" ${i === 0 ? "checked" : ""}></label>`).join("")}</div>
+      <div class="linha-acoes" style="margin-top:20px"><button class="botao principal" type="submit">Usar esta Página</button>
+      <a class="botao leve" href="/conectar/facebook">Autorizar outra Página</a></div></form>
+      <div class="faixa erro" id="erroPagina"></div>
+    </div></div>`;
+    $("#formPagina").addEventListener("submit", escolherPagina);
+    return;
+  }
+
+  const faixa = erro ? `<p class="faixa erro">${esc(erro.mensagem)}</p>`
+    : situacaoRetorno === "cancelado" ? `<p class="faixa info">Você cancelou a conexão. Quando quiser, é só clicar em Conectar com o Facebook.</p>` : "";
+  const destino = erro && erro.de_novo ? "/conectar/facebook?de_novo=1" : "/conectar/facebook";
+  alvo.innerHTML = `<div class="conexao">
+    <div class="conexao-texto">${etapas(0)}
+      <h2>Conecte sua Página do Facebook</h2>
+      <p>Para que possamos publicar seus conteúdos automaticamente, precisamos conectar sua Página do Facebook. É rápido e você mantém o controle sobre seu acesso.</p>
+      ${faixa}
+      <a class="botao face so-celular" href="${destino}">${ICONE_LINK}${erro ? "Tentar de novo" : "Conectar com o Facebook"}</a>
+      <ul class="beneficios">${BENEFICIOS.map(([i, t, d]) => `<li><span class="ic">${i}</span><div><strong>${t}</strong><span>${d}</span></div></li>`).join("")}</ul>
+      ${blocoAjuda()}
+    </div>
+    <div class="conexao-acao">
+      <a class="botao face" href="${destino}" id="botaoConectar">${ICONE_LINK}${erro ? "Tentar de novo" : "Conectar com o Facebook"}</a>
+      <p class="nota">Você vai para o site oficial do Facebook. Lá ele mostra exatamente o que estamos pedindo, você escolhe a Página e volta para cá. Leva menos de 1 minuto.</p>
+      <ul class="confianca">${CONFIANCA.map((t) => `<li>${ICONE_OK}<span>${t}</span></li>`).join("")}</ul>
+    </div>
+  </div>`;
+  $("#botaoConectar").addEventListener("click", (e) => { e.currentTarget.textContent = "Abrindo o Facebook…"; });
+}
+
+async function carregarConexao() {
+  try {
+    conexao = await api("/api/facebook/status");
+  } catch (e) {
+    conexao = { configurado: true, conectado: false };
+  }
+  desenharConexao(conexao.erro_conexao);
+  atualizarBloqueio();
+  if (situacaoRetorno === "ok" && conexao.conectado) avisar("Página conectada");
+  if (situacaoRetorno) document.getElementById("conectar").scrollIntoView();
+  situacaoRetornoUsada();
+}
+function situacaoRetornoUsada() { setTimeout(() => { situacaoRetorno = null; }, 0); }
+
+function atualizarBloqueio() {
+  const pronta = paginaPronta();
+  $("#bloqueio").hidden = pronta;
+  $("#agendar").classList.toggle("principal", pronta);
+  $("#agendar").classList.toggle("contorno", !pronta);
+  const cta = $("#ctaInicio");
+  if (!pronta) { cta.textContent = conexao.precisa_reconectar ? "Reconectar minha Página" : "Conectar minha Página"; cta.href = "#conectar"; }
+  else { cta.href = "#configurar"; desenharSemana(); }
+}
+
+async function escolherPagina(e) {
+  e.preventDefault();
+  const id = new FormData(e.target).get("pagina");
+  const botao = e.target.querySelector("button[type=submit]");
+  botao.disabled = true; botao.textContent = "Conectando…";
+  try {
+    conexao = await postJSON("/api/facebook/escolher", { page_id: id });
+    situacaoRetorno = "ok";
+    desenharConexao(); atualizarBloqueio(); situacaoRetornoUsada();
+    avisar("Página conectada");
+  } catch (err) {
+    $("#erroPagina").textContent = err.message;
+    botao.disabled = false; botao.textContent = "Usar esta Página";
+  }
+}
+async function trocarPagina() {
+  const b = $("#trocarPagina"); b.disabled = true; b.textContent = "Buscando suas Páginas…";
+  try {
+    const { paginas } = await postJSON("/api/facebook/trocar", {});
+    if (paginas.length <= 1) {
+      avisar("Só essa Página está autorizada. Para usar outra, autorize no Facebook.");
+      location.href = "/conectar/facebook";
+      return;
+    }
+    conexao = { ...conexao, conectado: false, paginas };
+    desenharConexao();
+  } catch (err) {
+    avisar(err.message, true);
+    b.disabled = false; b.textContent = "Trocar Página";
+  }
+}
+async function desconectar() {
+  if (!confirm("Desconectar sua Página? Os posts já agendados continuam no Facebook, mas não será possível agendar novos até você conectar de novo.")) return;
+  const b = $("#desconectar"); b.disabled = true; b.textContent = "Desconectando…";
+  try {
+    const r = await postJSON("/api/facebook/desconectar", {});
+    await carregarConexao();
+    avisar(r.revogado_no_facebook ? "Página desconectada" : "Página desconectada daqui. Confira também em Integrações comerciais do Facebook.");
+  } catch (err) {
+    avisar(err.message, true);
+    b.disabled = false; b.textContent = "Desconectar";
+  }
+}
+
+escolherHorario(horarioEscolhido);
+carregarConexao();
+carregar();
+api("/api/progresso").then((p) => { if (p.rodando) acompanhar(); }).catch(() => {});
+</script>
+</body>
+</html>
