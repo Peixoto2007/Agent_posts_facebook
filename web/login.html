@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Entrar no painel · Vitrine Diária</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --tinta: #1c2033;
+    --suave: #5e6478;
+    --papel: #f1f3f6;
+    --branco: #ffffff;
+    --linha: #dde1e8;
+    --verde: #0b6e4f;
+    --verde-escuro: #08583f;
+    --sol: #ffc93c;
+    --erro: #b3261e;
+    --erro-claro: #fdecea;
+    --titulo: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+    --texto: "Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif;
+    --raio: 14px;
+    --sombra: 0 1px 2px rgba(28, 32, 51, .06), 0 8px 24px -12px rgba(28, 32, 51, .18);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; min-height: 100dvh; background: var(--papel); color: var(--tinta); font: 17px/1.55 var(--texto); -webkit-font-smoothing: antialiased; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 32px 20px; gap: 24px; }
+  button, input { font: inherit; color: inherit; }
+  :focus-visible { outline: 3px solid var(--sol); outline-offset: 2px; border-radius: 6px; }
+  h1 { font-family: var(--titulo); line-height: 1.1; margin: 0; letter-spacing: -0.02em; font-size: 30px; font-weight: 700; }
+
+  .marca { display: flex; align-items: center; gap: 8px; font: 800 20px var(--titulo); letter-spacing: -0.03em; color: var(--tinta); }
+  .marca-icone { width: 30px; height: 30px; border-radius: 9px; background: var(--verde); display: grid; place-items: center; }
+  .marca-icone span { width: 12px; height: 12px; border-radius: 3px; background: var(--sol); }
+
+  .cartao { width: 100%; max-width: 420px; background: var(--branco); border-radius: 24px; box-shadow: var(--sombra); padding: 36px 32px; }
+  .cartao > p { margin: 8px 0 0; color: var(--suave); }
+  form { margin-top: 24px; display: grid; gap: 4px; }
+  label { font-weight: 700; margin-top: 12px; }
+  .campo { position: relative; }
+  input[type=email], input[type=password], input[type=text] { width: 100%; border: 1.5px solid var(--linha); border-radius: var(--raio); padding: 14px 16px; background: var(--branco); }
+  input:focus { border-color: var(--tinta); }
+  input:focus-visible { outline: 3px solid var(--sol); outline-offset: 2px; }
+  .campo input { padding-right: 96px; }
+  .ver-senha { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); border: 0; background: var(--papel); border-radius: 999px; padding: 6px 14px; font-size: 14px; font-weight: 700; cursor: pointer; }
+  .ver-senha:hover { background: var(--linha); }
+
+  .faixa { border-radius: 12px; padding: 12px 16px; font-size: 15px; margin-top: 16px; background: var(--erro-claro); color: var(--erro); }
+  .faixa:empty { display: none; }
+
+  .botao { display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 999px; font-weight: 700; cursor: pointer; transition: transform .12s, background .15s; }
+  .botao:active { transform: translateY(1px); }
+  .botao.principal { background: var(--verde); color: var(--branco); box-shadow: 0 6px 18px -8px rgba(11, 110, 79, .7); }
+  .botao.principal:hover { background: var(--verde-escuro); }
+  .botao.grande { padding: 16px 32px; font-size: 19px; width: 100%; margin-top: 20px; }
+  .botao:disabled { opacity: .6; cursor: not-allowed; transform: none; }
+
+  .nota { margin: 20px 0 0; text-align: center; font-size: 14px; color: var(--suave); }
+
+  @media (max-width: 600px) {
+    body { font-size: 16px; padding: 24px 16px; justify-content: flex-start; padding-top: 48px; }
+    .cartao { padding: 28px 20px; border-radius: 20px; }
+    h1 { font-size: 26px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<div class="marca"><span class="marca-icone" aria-hidden="true"><span></span></span>Vitrine Diária</div>
+
+<main class="cartao">
+  <h1>Entrar no painel</h1>
+  <p>Use o e-mail e a senha do seu acesso.</p>
+  <form id="formLogin" novalidate>
+    <label for="email">E-mail</label>
+    <input type="email" id="email" name="email" autocomplete="username" inputmode="email" required autofocus>
+    <label for="senha">Senha</label>
+    <div class="campo">
+      <input type="password" id="senha" name="senha" autocomplete="current-password" required>
+      <button class="ver-senha" type="button" id="verSenha" aria-controls="senha" aria-pressed="false">Mostrar</button>
+    </div>
+    <div class="faixa" id="erro" role="alert"></div>
+    <button class="botao principal grande" type="submit" id="entrar">Entrar</button>
+  </form>
+  <p class="nota">O acesso é criado pelo administrador do painel.</p>
+</main>
+
+<script>
+const $ = (s) => document.querySelector(s);
+
+// Já está dentro? Vai direto para o painel.
+fetch("/api/sessao").then((r) => r.ok ? r.json() : null).then((s) => {
+  if (s && s.email) location.href = "/";
+}).catch(() => {});
+
+$("#verSenha").addEventListener("click", () => {
+  const campo = $("#senha"), botao = $("#verSenha");
+  const mostrar = campo.type === "password";
+  campo.type = mostrar ? "text" : "password";
+  botao.textContent = mostrar ? "Ocultar" : "Mostrar";
+  botao.setAttribute("aria-pressed", String(mostrar));
+  campo.focus();
+});
+
+function mostrarErro(texto) {
+  $("#erro").textContent = texto;
+}
+
+$("#formLogin").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const email = $("#email").value.trim(), senha = $("#senha").value;
+  if (!email || !senha) {
+    mostrarErro("Preencha o e-mail e a senha.");
+    (email ? $("#senha") : $("#email")).focus();
+    return;
+  }
+  const botao = $("#entrar");
+  mostrarErro("");
+  botao.disabled = true;
+  botao.textContent = "Entrando…";
+  try {
+    const r = await fetch("/api/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Vitrine": "1" },
+      body: JSON.stringify({ email, senha }),
+    });
+    const dados = await r.json().catch(() => ({}));
+    if (r.ok && !dados.erro) { location.href = "/"; return; }
+    mostrarErro(dados.erro || (r.status === 401 ? "E-mail ou senha incorretos."
+      : r.status === 429 ? "Muitas tentativas. Espere um pouco e tente de novo."
+      : "Não foi possível entrar agora. Tente de novo em alguns minutos."));
+  } catch {
+    mostrarErro("Não consegui falar com o painel. Confira sua internet e tente de novo.");
+  }
+  botao.disabled = false;
+  botao.textContent = "Entrar";
+});
+</script>
+</body>
+</html>

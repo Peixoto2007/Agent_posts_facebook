@@ -4,3 +4,7 @@ python-dotenv
 requests
 Pillow
 mysql-connector-python
+# Fusos horários (zoneinfo) na imagem slim, que não tem /usr/share/zoneinfo
+tzdata
+# Opcional: só usado se FACEBOOK_CHAVE_TOKENS estiver definida (cifra Fernet)
+cryptography

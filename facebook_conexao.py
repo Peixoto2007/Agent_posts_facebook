@@ -6,7 +6,7 @@ Fluxo:
   3. concluir_login() confere o `state`, troca o `code` por um token de usuário (no servidor,
      com o App Secret), troca por um token de longa duração, valida com debug_token, confere
      as permissões e busca as Páginas em que a pessoa pode publicar.
-  4. A Página escolhida é salva em ARQUIVO_CONEXAO, legível só pelo usuário do sistema.
+  4. A Página escolhida é salva pelo repositorio (arquivo 600 no modo local, tabela com RLS no Supabase).
 
 Nenhum token sai deste módulo para o navegador: status() devolve só nome, id e foto da Página.
 
@@ -28,8 +28,12 @@ from urllib.parse import urlencode
 
 import requests
 
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-ARQUIVO_CONEXAO = os.path.join(BASE_DIR, ".conexao_facebook.json")
+try:  # dentro do pacote (adk run/web) ou como módulo solto (painel.py)
+    from . import repositorio
+except ImportError:
+    import repositorio
+
+CHAVE_CONEXAO = "conexao_facebook"  # local: .conexao_facebook.json (600) | supabase: tabela configuracoes
 
 API_VERSAO = os.getenv("META_API_VERSION", "v26.0")
 GRAPH = f"https://graph.facebook.com/{API_VERSAO}"
@@ -85,42 +89,32 @@ def _cifra():
 
 
 def _salvar(dados: dict) -> None:
-    conteudo = json.dumps(dados, ensure_ascii=False).encode("utf-8")
     cifra = _cifra()
-    if cifra:
-        conteudo = b"fernet:" + cifra.encrypt(conteudo)
-    temporario = ARQUIVO_CONEXAO + ".tmp"
-    # Cria já com permissão 600 (só o dono lê), antes de escrever qualquer byte.
-    fd = os.open(temporario, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "wb") as f:
-        f.write(conteudo)
-    os.replace(temporario, ARQUIVO_CONEXAO)
+    valor = {"cifrado": cifra.encrypt(json.dumps(dados).encode()).decode()} if cifra else dados
+    repositorio.salvar_config(CHAVE_CONEXAO, valor)
     _cache_status.update(quando=0.0, valida=None)
 
 
 def _ler() -> dict | None:
     try:
-        with open(ARQUIVO_CONEXAO, "rb") as f:
-            conteudo = f.read()
-    except OSError:
+        valor = repositorio.ler_config(CHAVE_CONEXAO)
+    except repositorio.ErroBanco:
+        return None
+    if not isinstance(valor, dict):
         return None
     try:
-        if conteudo.startswith(b"fernet:"):
+        if "cifrado" in valor:
             cifra = _cifra()
             if not cifra:
-                return None  # arquivo cifrado e chave ausente: tratar como não conectado
-            conteudo = cifra.decrypt(conteudo[len(b"fernet:"):])
-        dados = json.loads(conteudo)
-        return dados if dados.get("page_id") and dados.get("page_token") else None
+                return None  # guardado cifrado e chave ausente: tratar como não conectado
+            valor = json.loads(cifra.decrypt(valor["cifrado"].encode()))
+        return valor if valor.get("page_id") and valor.get("page_token") else None
     except Exception:
         return None
 
 
 def _apagar() -> None:
-    try:
-        os.remove(ARQUIVO_CONEXAO)
-    except FileNotFoundError:
-        pass
+    repositorio.apagar_config(CHAVE_CONEXAO)
     _cache_status.update(quando=0.0, valida=None)
 
 

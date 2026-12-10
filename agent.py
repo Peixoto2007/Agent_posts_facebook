@@ -6,13 +6,14 @@ from datetime import datetime, timedelta
 import os
 import random
 import time
-import mysql.connector
 import requests
 
 try:  # dentro do pacote (adk run/web) ou como módulo solto (painel.py)
-    from . import facebook_conexao
+    from . import facebook_conexao, repositorio
 except ImportError:
     import facebook_conexao
+    import repositorio
+ErroBanco = repositorio.ErroBanco
 
 try:
     from google.adk.models.google_llm import Gemini
@@ -22,7 +23,7 @@ except Exception:  # versão do ADK sem esse caminho de import
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 # --- Configuração (variáveis de ambiente / .env carregado pelo `adk run`) -----
-PASTA_MIDIAS = os.path.abspath(os.getenv("PASTA_MIDIAS", os.path.join(BASE_DIR, "midias")))
+# Onde ficam mídias, histórico e configurações: ver repositorio.py (ARMAZENAMENTO=local|supabase).
 META_API_VERSION = os.getenv("META_API_VERSION", "v26.0")  # v19.0 expirou em 21/05/2026
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
 # Usado quando o modelo principal responde "sobrecarregado" (503) várias vezes seguidas.
@@ -31,31 +32,21 @@ BRIEFING_NEGOCIO = os.getenv(
     "BRIEFING_NEGOCIO",
     "Negócio local. Tom próximo e direto. Termine com uma chamada para falar no WhatsApp.",
 )
-# Resumo do negócio enviado pela página de configuração. Se existir, substitui BRIEFING_NEGOCIO.
-ARQUIVO_RESUMO = os.path.abspath(os.getenv("ARQUIVO_RESUMO", os.path.join(BASE_DIR, "resumo.txt")))
 
 
 def _briefing() -> str:
-    """Texto do resumo do negócio: arquivo resumo.txt, ou BRIEFING_NEGOCIO se ele não existir."""
+    """Resumo do negócio salvo pelo painel, ou BRIEFING_NEGOCIO se ainda não houver."""
     try:
-        with open(ARQUIVO_RESUMO, encoding="utf-8") as f:
-            texto = f.read().strip()
-        if texto:
-            return texto
-    except OSError:
-        pass
-    return BRIEFING_NEGOCIO
+        texto = (repositorio.ler_config("resumo", "") or "").strip()
+    except ErroBanco:
+        texto = ""
+    return texto or BRIEFING_NEGOCIO
 
-EXTENSOES_FOTO = (".png", ".jpg", ".jpeg")
-EXTENSOES_VIDEO = (".mp4", ".mov")
-EXTENSOES_VALIDAS = EXTENSOES_FOTO + EXTENSOES_VIDEO
-MIME_TYPES = {
-    ".png": "image/png",
-    ".jpg": "image/jpeg",
-    ".jpeg": "image/jpeg",
-    ".mp4": "video/mp4",
-    ".mov": "video/quicktime",
-}
+
+EXTENSOES_FOTO = repositorio.EXTENSOES_FOTO
+EXTENSOES_VIDEO = repositorio.EXTENSOES_VIDEO
+EXTENSOES_VALIDAS = repositorio.EXTENSOES_VALIDAS
+MIME_TYPES = repositorio.MIME_TYPES
 LIMITE_INLINE_BYTES = 20 * 1024 * 1024  # acima disso o Gemini recebe via Files API
 # Legendas geradas por gerar_legenda, por nome de arquivo. A publicação usa esta cópia exata,
 # porque o texto repassado pelo modelo do agente pode corromper emojis (aparecem como "�").
@@ -75,136 +66,40 @@ AGENDAMENTO_MINIMO = timedelta(minutes=10)
 AGENDAMENTO_MAXIMO = timedelta(days=30)
 
 
-def _conectar():
-    """Abre a conexão com o MySQL e garante que a tabela existe."""
-    conn = mysql.connector.connect(
-        host=os.getenv("MYSQL_HOST", "localhost"),
-        port=int(os.getenv("MYSQL_PORT", "3306")),
-        user=os.getenv("MYSQL_USER"),
-        password=os.getenv("MYSQL_PASSWORD"),
-        database=os.getenv("MYSQL_DATABASE", "dataface"),
-    )
-    try:
-        cur = conn.cursor()
-        cur.execute(
-            """
-            CREATE TABLE IF NOT EXISTS historico_posts (
-                id INTEGER PRIMARY KEY AUTO_INCREMENT,
-                filepath VARCHAR(500) UNIQUE NOT NULL,
-                status VARCHAR(50) NOT NULL,
-                post_id VARCHAR(255),
-                data_criacao TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                data_agendada DATETIME NULL
-            )
-            """
-        )
-        # Tabelas criadas antes do agendamento não têm a coluna: adiciona uma vez.
-        cur.execute(
-            """
-            SELECT COUNT(*) FROM information_schema.COLUMNS
-            WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'historico_posts'
-              AND COLUMN_NAME = 'data_agendada'
-            """
-        )
-        if cur.fetchone()[0] == 0:
-            cur.execute("ALTER TABLE historico_posts ADD COLUMN data_agendada DATETIME NULL")
-        conn.commit()
-        cur.close()
-    except mysql.connector.Error:
-        conn.close()
-        raise
-    return conn
-
-
-def _caminho_da_midia(nome_arquivo: str) -> str:
-    """Monta o caminho absoluto a partir do NOME do arquivo.
-
-    O modelo só trafega o nome (sem barras), então o caminho gravado no banco
-    é sempre o mesmo, em qualquer sistema operacional. Aceita também um
-    caminho completo e aproveita só o nome final.
-    """
-    nome = os.path.basename(nome_arquivo.strip().strip('"').replace("\\", "/"))
-    return os.path.join(PASTA_MIDIAS, nome)
-
-
-def _definir_status(
-    caminho: str,
-    status: str,
-    post_id: str | None = None,
-    data_agendada: datetime | None = None,
-) -> None:
-    """Grava o status da mídia (cria o registro se ainda não existir)."""
-    conn = _conectar()
-    try:
-        cur = conn.cursor()
-        cur.execute(
-            """
-            INSERT INTO historico_posts (filepath, status, post_id, data_agendada)
-            VALUES (%s, %s, %s, %s)
-            ON DUPLICATE KEY UPDATE status = VALUES(status), post_id = VALUES(post_id),
-                                    data_agendada = VALUES(data_agendada)
-            """,
-            (caminho, status, post_id, data_agendada),
-        )
-        conn.commit()
-    finally:
-        conn.close()
-
-
 def varrer_proxima_midia() -> str:
-    """Varre a pasta local de mídias, consulta o banco MySQL e retorna o NOME do
-    próximo arquivo de foto ou vídeo que ainda não foi publicado.
+    """Olha as fotos e vídeos guardados, consulta o histórico e retorna o NOME do
+    próximo arquivo que ainda não foi publicado nem agendado.
 
     Returns:
         O nome do próximo arquivo, ou uma mensagem explicando que não há mídia disponível.
     """
-    os.makedirs(PASTA_MIDIAS, exist_ok=True)
-
-    arquivos = sorted(
-        f for f in os.listdir(PASTA_MIDIAS) if f.lower().endswith(EXTENSOES_VALIDAS)
-    )
-    if not arquivos:
-        return f"Nenhuma mídia válida encontrada na pasta {PASTA_MIDIAS}. Adicione fotos ou vídeos nela."
-
     try:
-        conn = _conectar()
-    except mysql.connector.Error as e:
-        return f"Erro ao conectar no MySQL: {e}"
+        arquivos = [a["nome"] for a in repositorio.listar_arquivos()]
+        if not arquivos:
+            return "Nenhuma foto ou vídeo encontrado. Envie mídias pelo painel ou coloque na pasta de mídias."
+        historico = repositorio.registros()
+    except ErroBanco as e:
+        return f"Erro ao ler as mídias ou o histórico: {e}"
 
-    travadas = []
-    disponiveis = []  # (nome, caminho, já_registrada_no_banco)
-    try:
-        cur = conn.cursor()
-        for nome in arquivos:
-            caminho = os.path.join(PASTA_MIDIAS, nome)
-            cur.execute(
-                "SELECT status FROM historico_posts WHERE filepath = %s", (caminho,)
-            )
-            row = cur.fetchone()
+    travadas, disponiveis = [], []
+    for nome in arquivos:
+        status = (historico.get(nome) or {}).get("status")
+        if status in ("publicado", "agendado"):
+            continue
+        # Envio iniciado e não confirmado: pode já estar no ar, então não repete.
+        if status == "publicando":
+            travadas.append(nome)
+            continue
+        disponiveis.append(nome)
 
-            if row is not None and row[0] in ("publicado", "agendado"):
-                continue
-            # Envio iniciado e não confirmado: pode já estar no ar, então não repete.
-            if row is not None and row[0] == "publicando":
-                travadas.append(nome)
-                continue
-
-            disponiveis.append((nome, caminho, row is not None))
-
-        if disponiveis:
-            # Sorteia entre todas as mídias que ainda não foram publicadas.
-            nome, caminho, registrada = random.choice(disponiveis)
-            if not registrada:
-                cur.execute(
-                    "INSERT INTO historico_posts (filepath, status) VALUES (%s, 'pendente')",
-                    (caminho,),
-                )
-                conn.commit()
-            return f"Próxima mídia encontrada. nome_arquivo: {nome}"
-    except mysql.connector.Error as e:
-        return f"Erro no banco MySQL: {e}"
-    finally:
-        conn.close()
+    if disponiveis:
+        # Sorteia entre todas as mídias que ainda não foram publicadas.
+        nome = random.choice(disponiveis)
+        try:
+            repositorio.reservar(nome)
+        except ErroBanco as e:
+            return f"Erro ao reservar a mídia: {e}"
+        return f"Próxima mídia encontrada. nome_arquivo: {nome}"
 
     if travadas:
         return (
@@ -212,7 +107,7 @@ def varrer_proxima_midia() -> str:
             f"{', '.join(travadas)}. Confira na Página se o post existe e corrija o status no banco "
             "para 'publicado' ou 'pendente'."
         )
-    return "Todas as mídias da pasta já foram publicadas."
+    return "Todas as mídias já foram publicadas."
 
 
 def _erro_temporario(e: Exception) -> bool:
@@ -256,13 +151,10 @@ def gerar_legenda(nome_arquivo: str, instrucoes_extras: str = "") -> str:
     Returns:
         O texto da legenda, ou uma mensagem de erro começando com "Erro".
     """
-    caminho = _caminho_da_midia(nome_arquivo)
-    if not os.path.exists(caminho):
-        return f"Erro: O arquivo de mídia não foi encontrado: {caminho}"
-
-    mime = MIME_TYPES.get(os.path.splitext(caminho)[1].lower())
+    nome = repositorio.nome_seguro(nome_arquivo)
+    mime = MIME_TYPES.get(os.path.splitext(nome)[1].lower())
     if not mime:
-        return f"Erro: Extensão não suportada: {caminho}"
+        return f"Erro: Extensão não suportada: {nome}"
 
     prompt = (
         "Você é um copywriter de redes sociais. Analise a mídia anexada e escreva UMA "
@@ -275,25 +167,27 @@ def gerar_legenda(nome_arquivo: str, instrucoes_extras: str = "") -> str:
         prompt += f"\nAjustes pedidos (prioridade): {instrucoes_extras}"
 
     try:
-        
-        client = genai.Client(http_options=types.HttpOptions(timeout=TIMEOUT_LEGENDA_S * 1000))
-        if os.path.getsize(caminho) <= LIMITE_INLINE_BYTES:
-            with open(caminho, "rb") as f:
-                midia = types.Part.from_bytes(data=f.read(), mime_type=mime)
-        else:
-            midia = client.files.upload(file=caminho, config={"mime_type": mime})
-            limite = time.monotonic() + 300
-            while getattr(midia.state, "name", str(midia.state)) != "ACTIVE":
-                if getattr(midia.state, "name", "") == "FAILED" or time.monotonic() > limite:
-                    return "Erro: O Gemini não conseguiu processar o vídeo."
-                time.sleep(3)
-                midia = client.files.get(name=midia.name)
+        with repositorio.arquivo_local(nome) as caminho:
+            client = genai.Client(http_options=types.HttpOptions(timeout=TIMEOUT_LEGENDA_S * 1000))
+            if os.path.getsize(caminho) <= LIMITE_INLINE_BYTES:
+                with open(caminho, "rb") as f:
+                    midia = types.Part.from_bytes(data=f.read(), mime_type=mime)
+            else:
+                midia = client.files.upload(file=caminho, config={"mime_type": mime})
+                limite = time.monotonic() + 300
+                while getattr(midia.state, "name", str(midia.state)) != "ACTIVE":
+                    if getattr(midia.state, "name", "") == "FAILED" or time.monotonic() > limite:
+                        return "Erro: O Gemini não conseguiu processar o vídeo."
+                    time.sleep(3)
+                    midia = client.files.get(name=midia.name)
 
-        legenda = _gerar_com_retentativa(client, [midia, prompt]).strip('"').strip()
+            legenda = _gerar_com_retentativa(client, [midia, prompt]).strip('"').strip()
         if not legenda:
             return "Erro: O Gemini retornou uma legenda vazia."
-        _LEGENDAS[os.path.basename(caminho)] = legenda
+        _LEGENDAS[nome] = legenda
         return legenda
+    except FileNotFoundError:
+        return f"Erro: O arquivo de mídia não foi encontrado: {nome}"
     except Exception as e:
         return f"Erro ao gerar a legenda com o Gemini: {e}"
 
@@ -310,13 +204,13 @@ def publicar_no_facebook(caption: str, nome_arquivo: str) -> str:
         Uma mensagem informando sucesso ou o motivo da falha.
     """
     # Usa a cópia exata gerada por gerar_legenda (o texto repassado pelo modelo pode corromper emojis).
-    caption = _LEGENDAS.get(os.path.basename(_caminho_da_midia(nome_arquivo))) or caption
+    caption = _LEGENDAS.get(repositorio.nome_seguro(nome_arquivo)) or caption
     return publicar_midia(nome_arquivo, caption)
 
 
 def validar_agendamento(agendar_para: datetime) -> str | None:
     """Retorna a mensagem de erro se a data estiver fora da janela da Meta, ou None se valer."""
-    agora = datetime.now().astimezone()
+    agora = repositorio.agora()
     if agendar_para < agora + AGENDAMENTO_MINIMO:
         return "Erro: O agendamento precisa ser para pelo menos 10 minutos a partir de agora."
     if agendar_para > agora + AGENDAMENTO_MAXIMO:
@@ -342,44 +236,34 @@ def publicar_midia(nome_arquivo: str, caption: str, agendar_para: datetime | Non
     if not page_id or not token:
         return "Erro: Nenhuma Página do Facebook conectada. Conecte sua Página no painel."
 
-    media_path = _caminho_da_midia(nome_arquivo)
-    if not os.path.exists(media_path):
-        return f"Erro: O arquivo de mídia não foi encontrado: {media_path}"
-
-    ext = os.path.splitext(media_path)[1].lower()
+    nome = repositorio.nome_seguro(nome_arquivo)
+    ext = os.path.splitext(nome)[1].lower()
     if ext not in EXTENSOES_VALIDAS:
         return f"Erro: Extensão não suportada: {ext}"
     is_video = ext in EXTENSOES_VIDEO
 
     if agendar_para is not None:
-        if agendar_para.tzinfo is None:
-            agendar_para = agendar_para.astimezone()  # hora local deste computador
+        agendar_para = repositorio.para_fuso(agendar_para)  # sem fuso = hora do negócio
         erro = validar_agendamento(agendar_para)
         if erro:
             return erro
 
     try:
-        conn = _conectar()
-        try:
-            cur = conn.cursor()
-            cur.execute(
-                "SELECT status, post_id FROM historico_posts WHERE filepath = %s", (media_path,)
-            )
-            row = cur.fetchone()
-        finally:
-            conn.close()
-        if row and row[0] == "publicado":
-            return f"Esta mídia já foi publicada (ID do Post: {row[1]}). Nada foi enviado."
-        if row and row[0] == "agendado":
-            return f"Esta mídia já está agendada (ID do Post: {row[1]}). Nada foi enviado."
-        if row and row[0] == "publicando":
+        if not repositorio.existe_arquivo(nome):
+            return f"Erro: O arquivo de mídia não foi encontrado: {nome}"
+        row = repositorio.registro(nome)
+        if row and row["status"] == "publicado":
+            return f"Esta mídia já foi publicada (ID do Post: {row['post_id']}). Nada foi enviado."
+        if row and row["status"] == "agendado":
+            return f"Esta mídia já está agendada (ID do Post: {row['post_id']}). Nada foi enviado."
+        if row and row["status"] == "publicando":
             return (
                 "Esta mídia tem um envio anterior não confirmado. Confira na Página se o post existe "
                 "antes de tentar de novo. Nada foi enviado."
             )
-        _definir_status(media_path, "publicando")
-    except mysql.connector.Error as e:
-        return f"Erro no MySQL antes de publicar (nada foi enviado ao Facebook): {e}"
+        repositorio.definir_status(nome, "publicando")
+    except ErroBanco as e:
+        return f"Erro no banco antes de publicar (nada foi enviado ao Facebook): {e}"
 
     if is_video:
         url = f"https://graph-video.facebook.com/{META_API_VERSION}/{page_id}/videos"
@@ -399,13 +283,20 @@ def publicar_midia(nome_arquivo: str, caption: str, agendar_para: datetime | Non
         payload["unpublished_content_type"] = "SCHEDULED"
 
     try:
-        with open(media_path, "rb") as media_file:
-            response = requests.post(
-                url, data=payload, files={"source": media_file}, timeout=timeout
-            )
-    except requests.exceptions.ConnectionError as e:
-        _liberar_para_nova_tentativa(media_path)
-        return f"Erro: Sem conexão com a Graph API do Facebook: {e}"
+        with repositorio.arquivo_local(nome) as media_path:
+            with open(media_path, "rb") as media_file:
+                response = requests.post(
+                    url, data=payload, files={"source": (nome, media_file, MIME_TYPES[ext])}, timeout=timeout
+                )
+    except FileNotFoundError:
+        _liberar_para_nova_tentativa(nome)
+        return f"Erro: O arquivo de mídia não foi encontrado: {nome}"
+    except ErroBanco as e:
+        _liberar_para_nova_tentativa(nome)
+        return f"Erro ao buscar a mídia (nada foi enviado ao Facebook): {e}"
+    except requests.exceptions.ConnectionError:
+        _liberar_para_nova_tentativa(nome)
+        return "Erro: Sem conexão com a Graph API do Facebook. Nada foi publicado; tente de novo."
     except requests.exceptions.Timeout:
         return (
             "Erro: A chamada para a Graph API excedeu o tempo limite. O post PODE ter sido criado; "
@@ -413,8 +304,8 @@ def publicar_midia(nome_arquivo: str, caption: str, agendar_para: datetime | Non
         )
     except Exception as e:
         return (
-            f"Erro inesperado no upload para o Facebook: {e}. Confira na Página se o post foi criado; "
-            "a mídia ficou com status 'publicando'."
+            f"Erro inesperado no upload para o Facebook: {type(e).__name__}. Confira na Página se o post "
+            "foi criado; a mídia ficou com status 'publicando'."
         )
 
     try:
@@ -424,7 +315,7 @@ def publicar_midia(nome_arquivo: str, caption: str, agendar_para: datetime | Non
 
     if response.status_code != 200 or "error" in res_data:
         # A Meta recusou: nada foi publicado, pode tentar de novo.
-        _liberar_para_nova_tentativa(media_path)
+        _liberar_para_nova_tentativa(nome)
         erro = res_data.get("error") if isinstance(res_data.get("error"), dict) else {}
         if erro.get("code") == 190 and conexao:
             # Token expirado ou acesso removido pela pessoa: pede nova conexão.
@@ -435,14 +326,14 @@ def publicar_midia(nome_arquivo: str, caption: str, agendar_para: datetime | Non
 
     post_id = res_data.get("post_id") or res_data.get("id")
     status = "agendado" if agendar_para is not None else "publicado"
-    data_local = agendar_para.astimezone().replace(tzinfo=None) if agendar_para else None
+    data_local = agendar_para.replace(tzinfo=None) if agendar_para else None
 
     try:
-        _definir_status(media_path, status, post_id, data_local)
-    except mysql.connector.Error as e:
+        repositorio.definir_status(nome, status, post_id, data_local)
+    except ErroBanco as e:
         return (
             f"Mídia enviada ao Facebook (ID do Post: {post_id}), mas houve erro ao atualizar o "
-            f"MySQL: {e}. Ela ficou como 'publicando' e NÃO será postada de novo; ajuste o status "
+            f"banco: {e}. Ela ficou como 'publicando' e NÃO será postada de novo; ajuste o status "
             f"para '{status}' no banco."
         )
 
@@ -453,15 +344,12 @@ def publicar_midia(nome_arquivo: str, caption: str, agendar_para: datetime | Non
     return f"Sucesso! Mídia publicada na página do Facebook. ID do Post: {post_id}"
 
 
-def _liberar_para_nova_tentativa(media_path: str) -> None:
+def _liberar_para_nova_tentativa(nome: str) -> None:
     """Volta a mídia para 'pendente' quando é certo que nada foi publicado."""
     try:
-        _definir_status(media_path, "pendente")
-    except mysql.connector.Error:
-        pass  
-
-
-
+        repositorio.definir_status(nome, "pendente")
+    except ErroBanco:
+        pass
 
 
 TIMEOUT_PRIMEIRA_RESPOSTA = float(os.getenv("GEMINI_TIMEOUT_S", "25"))

@@ -236,7 +236,14 @@
   .botao.face { background: var(--face); color: var(--branco); box-shadow: 0 6px 18px -8px rgba(24, 119, 242, .8); }
   .botao.face:hover { background: var(--face-escuro); }
   .botao.face.pequeno { padding: 8px 16px; font-size: 14px; box-shadow: none; }
+  .botao.face.pequeno { white-space: nowrap; }
   .topo .acao-topo { margin-left: 16px; }
+  .sessao-topo:empty { display: none; }
+  .sessao-topo { flex: none; }
+  .topo .marca { white-space: nowrap; flex: none; }
+  .topo .acao-topo { min-width: 0; }
+  .topo .acao-topo .chip-pagina { max-width: min(240px, 100%); }
+  .sessao-topo .botao.leve { padding: 6px 14px; font-size: 14px; }
 
   .conexao { background: var(--branco); border-radius: 24px; box-shadow: var(--sombra); display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); overflow: hidden; }
   .conexao-texto { padding: 36px 40px; }
@@ -304,7 +311,7 @@
   @media (max-width: 600px) {
     body { font-size: 16px; }
     main { padding: 0 16px 64px; }
-    .topo .por-dentro { padding: 12px 16px; }
+    .topo .por-dentro { padding: 12px 16px; gap: 12px; }
     .semana { padding: 16px; border-radius: 18px; }
     .dias { gap: 4px; }
     .dia-nome { font-size: 11px; }
@@ -320,6 +327,7 @@
     .beneficios { grid-template-columns: 1fr; }
     .conectada { padding: 20px; }
     .chip-pagina { max-width: 150px; }
+    #topoConexao .botao.face.pequeno { display: none; }
     .etapas { font-size: 13px; }
     .etapas li + li::before { width: 12px; }
     .calendario { padding: 16px 12px; border-radius: 18px; }
@@ -354,6 +362,7 @@
       <a href="#midias">Minhas fotos e vídeos</a>
     </nav>
     <div class="acao-topo" id="topoConexao"></div>
+    <div class="sessao-topo" id="topoSessao"></div>
   </div>
 </header>
 
@@ -398,7 +407,7 @@
         <div class="passo-num" aria-hidden="true">1</div>
         <div>
           <h3>Suas fotos e vídeos</h3>
-          <p class="dica">Escolha a pasta com o que você quer postar. Aceitamos fotos (.jpg, .png) e vídeos (.mp4, .mov).</p>
+          <p class="dica" id="dicaMidias">Escolha a pasta com o que você quer postar. Aceitamos fotos (.jpg, .png) e vídeos (.mp4, .mov).</p>
           <div class="soltar" id="soltar">
             <div class="soltar-texto">
               <strong>Arraste a pasta para cá</strong>
@@ -542,12 +551,19 @@ let resumoSalvo = "";
 let horarioEscolhido = "18:00";
 let filtro = "todas";
 let ultimaAgenda = new Set();
+// Como as fotos são enviadas (vem de /api/config). Direto = vai do navegador para o armazenamento na nuvem.
+let envio = { carregado: false, direto: false, limite: null, modo: null };
 
 /* ---------- utilidades ---------- */
+// Lança Error com .status (HTTP) e .dados (resposta) para quem precisar tratar casos especiais.
 async function api(url, opcoes) {
   const r = await fetch(url, opcoes);
   const dados = await r.json().catch(() => ({ erro: `Erro ${r.status} no servidor.` }));
-  if (!r.ok || dados.erro) throw new Error(dados.erro || `Erro ${r.status} no servidor.`);
+  if (r.status === 401 && dados.login) {
+    location.href = "/login";
+    throw Object.assign(new Error("Sua sessão terminou. Entre de novo."), { status: 401, dados });
+  }
+  if (!r.ok || dados.erro) throw Object.assign(new Error(dados.erro || `Erro ${r.status} no servidor.`), { status: r.status, dados });
   return dados;
 }
 const postJSON = (url, corpo) => api(url, { method: "POST", headers: { "Content-Type": "application/json", "X-Vitrine": "1" }, body: JSON.stringify(corpo) });
@@ -584,8 +600,9 @@ const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 async function carregar() {
   try {
     const [cfg, lista] = await Promise.all([api("/api/config"), api("/api/midias")]);
-    midias = lista.midias.map((m) => ({ ...m, data: m.data_agendada ? new Date(m.data_agendada) : null }));
-    resumoSalvo = cfg.resumo.trim();
+    midias = lerMidias(lista);
+    guardarEnvio(cfg);
+    resumoSalvo = (cfg.resumo || "").trim();
     if (!document.activeElement || document.activeElement.id !== "resumo") $("#resumo").value = resumoSalvo;
     if (cfg.horario) escolherHorario(cfg.horario);
     desenharTudo();
@@ -593,6 +610,12 @@ async function carregar() {
     $("#semanaRodape").textContent = e.message;
     avisar(e.message, true);
   }
+}
+const lerMidias = (lista) => lista.midias.map((m) => ({ ...m, data: m.data_agendada ? new Date(m.data_agendada) : null }));
+function guardarEnvio(cfg) {
+  envio = { carregado: true, direto: !!cfg.upload_direto, limite: cfg.limite_upload_bytes || null, modo: cfg.modo || null };
+  $("#dicaMidias").textContent = "Escolha a pasta com o que você quer postar. Aceitamos fotos (.jpg, .png) e vídeos (.mp4, .mov)"
+    + (envio.direto ? ", até 50 MB por arquivo." : ".");
 }
 function desenharTudo() {
   desenharSemana();
@@ -679,24 +702,46 @@ async function enviarArquivos(arquivos) {
     est.textContent = "Não achei fotos (.jpg, .png) nem vídeos (.mp4, .mov) nessa pasta.";
     return;
   }
+  // Se a configuração ainda não chegou, busca antes para saber o jeito certo de enviar.
+  if (!envio.carregado) { try { guardarEnvio(await api("/api/config")); } catch { /* segue no jeito antigo */ } }
   const barra = $("#envio");
   barra.style.display = "block";
   let ok = 0, erros = 0;
+  const grandes = [];
   for (const [i, f] of validos.entries()) {
     est.className = "estado";
     est.textContent = `Enviando ${i + 1} de ${validos.length}…`;
-    try { await api(`/api/upload?nome=${encodeURIComponent(f.name)}`, { method: "POST", headers: { "X-Vitrine": "1" }, body: f }); ok++; }
-    catch { erros++; }
+    try {
+      if (envio.direto) {
+        if (envio.limite && f.size > envio.limite) { grandes.push(f.name); throw new Error("passa de 50 MB"); }
+        await enviarDireto(f);
+      } else {
+        await api(`/api/upload?nome=${encodeURIComponent(f.name)}`, { method: "POST", headers: { "X-Vitrine": "1" }, body: f });
+      }
+      ok++;
+    } catch { erros++; }
     barra.firstElementChild.style.width = `${((i + 1) / validos.length) * 100}%`;
   }
   setTimeout(() => { barra.style.display = "none"; barra.firstElementChild.style.width = "0"; }, 600);
   await carregar();
   if (erros) {
+    const outros = erros - grandes.length;
     est.className = "estado erro";
-    est.textContent = `${plural(ok, "arquivo enviado", "arquivos enviados")}, ${plural(erros, "falhou", "falharam")}. Escolha esses arquivos de novo`;
+    est.textContent = `${plural(ok, "arquivo enviado", "arquivos enviados")}, ${plural(erros, "falhou", "falharam")}.`
+      + (grandes.length ? ` ${grandes.length === 1 ? "Este passa" : "Estes passam"} de 50 MB: ${grandes.join(", ")}. Diminua o tamanho ou escolha outro.` : "")
+      + (outros ? ` ${outros === erros ? "Escolha esses arquivos de novo" : "Os outros que falharam: escolha de novo"}` : "");
   } else {
     avisar(plural(ok, "arquivo enviado", "arquivos enviados"));
   }
+}
+// Envio direto: o painel dá um endereço temporário e o arquivo vai do navegador para o armazenamento.
+async function enviarDireto(f) {
+  const prep = await postJSON("/api/upload/preparar", { nome: f.name, tamanho: f.size });
+  if (prep.ja_existia) return;
+  if (!prep.url) throw new Error("Sem endereço para enviar.");
+  // Outro domínio (Supabase): sem o cabeçalho X-Vitrine.
+  const r = await fetch(prep.url, { method: "PUT", headers: { "Content-Type": f.type || "application/octet-stream", "x-upsert": "false" }, body: f });
+  if (!r.ok) throw new Error(`Erro ${r.status} ao enviar.`);
 }
 $("#inputPasta").addEventListener("change", (e) => { enviarArquivos([...e.target.files]); e.target.value = ""; });
 $("#inputArquivos").addEventListener("change", (e) => { enviarArquivos([...e.target.files]); e.target.value = ""; });
@@ -774,38 +819,65 @@ $("#agendar").addEventListener("click", async () => {
   if (!novas) { avisar("Envie fotos ou vídeos novos no passo 1.", true); return location.hash = "#passo1"; }
   if ($("#resumo").value.trim() && $("#resumo").value.trim() !== resumoSalvo) await salvarResumo($("#resumo").value);
   if (!resumoSalvo) { avisar("Escreva e salve o resumo do seu negócio no passo 2.", true); return $("#resumo").focus(); }
-  try {
-    await postJSON("/api/agendar_diario", { horario: horarioEscolhido });
-    acompanhar();
-  } catch (e) {
-    avisar(e.message, true);
-    carregarConexao();
-  }
+  agendarPorPassos();
 });
 
-async function acompanhar() {
+// Agenda uma mídia por vez: o painel escreve a legenda e envia ao Facebook a cada chamada.
+// Se a pessoa sair da página no meio, o que já foi agendado continua agendado.
+async function agendarPorPassos() {
   const caixa = $("#progresso"), botao = $("#agendar");
   caixa.style.display = "block";
   caixa.dataset.rodando = "1";
   botao.disabled = true;
   botao.textContent = "Agendando…";
-  let p;
-  try { p = await api("/api/progresso"); } catch { return setTimeout(acompanhar, 2000); }
+  $("#barra").style.width = "0";
+  $("#resultado").innerHTML = "";
+  const horario = horarioEscolhido;
+  const pular = [];
+  let ok = 0, falhas = 0, restantes = contar("nova"), aviso = "", parou = "", vazios = 0;
 
-  const total = Math.max(p.total, p.feitos, 1);
-  $("#barra").style.width = `${(p.feitos / total) * 100}%`;
-  $("#resultado").innerHTML = p.resultados.map((r) => `<li class="${r.ok ? "" : "erro"}">${r.ok ? "" : "Não deu: "}${esc(r.mensagem)}</li>`).reverse().join("");
-
-  if (p.rodando) {
-    $("#agora").textContent = p.atual ? `Escrevendo a legenda e enviando: ${p.atual}` : "Preparando…";
+  while (true) {
+    const proxima = midias.filter((m) => m.status === "nova" && !pular.includes(m.nome))
+      .sort((a, b) => a.nome.localeCompare(b.nome))[0];
+    $("#agora").textContent = proxima ? `Escrevendo a legenda e enviando: ${proxima.nome}` : "Preparando…";
+    let r;
+    try {
+      r = await postJSON("/api/agendar_diario/proximo", { horario, pular });
+    } catch (e) {
+      if (e.status === 409 && e.dados && e.dados.precisa_conectar) {
+        parou = e.message;
+        avisar(e.message, true);
+        carregarConexao();
+      } else {
+        parou = e.status ? e.message : "Não consegui falar com o painel. Confira sua internet e tente de novo.";
+        avisar(parou, true);
+      }
+      break;
+    }
+    if (r.aviso) aviso = r.aviso;
+    if (r.feito) {
+      vazios = 0;
+      if (r.feito.ok) ok++;
+      else { falhas++; if (!pular.includes(r.feito.nome)) pular.push(r.feito.nome); }
+      const li = document.createElement("li");
+      if (!r.feito.ok) li.className = "erro";
+      li.textContent = (r.feito.ok ? "" : "Não deu: ") + (r.feito.mensagem || r.feito.nome);
+      $("#resultado").prepend(li);
+    } else if (++vazios >= 3) {
+      break; // proteção: o painel não está avançando
+    }
+    restantes = Math.max(0, r.restantes || 0);
+    const feitos = ok + falhas;
+    $("#barra").style.width = `${r.fim ? 100 : (feitos / Math.max(feitos + restantes, 1)) * 100}%`;
     // Atualiza a semana ao vivo para os posts irem aparecendo.
-    if (p.feitos) api("/api/midias").then((l) => { midias = l.midias.map((m) => ({ ...m, data: m.data_agendada ? new Date(m.data_agendada) : null })); desenharSemana(); }).catch(() => {});
-    return setTimeout(acompanhar, 2000);
+    try { midias = lerMidias(await api("/api/midias")); desenharSemana(); } catch { /* segue */ }
+    if (r.fim) break;
   }
-  const ok = p.resultados.filter((r) => r.ok).length, falhas = p.resultados.length - ok;
-  $("#agora").textContent = (ok ? `${plural(ok, "post agendado", "posts agendados")}.` : "Nenhum post foi agendado.")
+
+  $("#agora").textContent = (parou ? `Parei: ${parou} ` : "")
+    + (ok ? `${plural(ok, "post agendado", "posts agendados")}.` : "Nenhum post foi agendado.")
     + (falhas ? ` ${plural(falhas, "mídia falhou e continua como nova", "mídias falharam e continuam como novas")}. Clique em agendar de novo para tentar outra vez.` : "")
-    + (p.aviso ? ` ${p.aviso}` : "");
+    + (aviso ? ` ${aviso}` : "");
   delete caixa.dataset.rodando;
   botao.disabled = false;
   await carregar();
@@ -1201,10 +1273,30 @@ async function desconectar() {
   }
 }
 
+/* ---------- sessão (login) ---------- */
+async function carregarSessao() {
+  let s;
+  try { s = await api("/api/sessao"); } catch { return; }
+  if (!s.login_obrigatorio) return;
+  if (!s.email) { location.href = "/login"; return; }
+  $("#topoSessao").innerHTML = `<button class="botao leve" type="button" id="sair" title="Conectado como ${esc(s.email)}">Sair</button>`;
+  $("#sair").addEventListener("click", sair);
+}
+async function sair() {
+  const b = $("#sair"); b.disabled = true; b.textContent = "Saindo…";
+  try {
+    await postJSON("/api/sair", {});
+    location.href = "/login";
+  } catch (e) {
+    avisar(e.message, true);
+    b.disabled = false; b.textContent = "Sair";
+  }
+}
+
 escolherHorario(horarioEscolhido);
+carregarSessao();
 carregarConexao();
 carregar();
-api("/api/progresso").then((p) => { if (p.rodando) acompanhar(); }).catch(() => {});
 </script>
 </body>
 </html>

@@ -1,0 +1,30 @@
+# Segredos e ambiente local: NUNCA entram na imagem
+# (o "**/" pega o arquivo em qualquer subpasta)
+**/.env
+**/.env.*
+.venv
+venv
+**/.adk
+.git
+.gitignore
+.gcloudignore
+
+# Cache do Python
+**/__pycache__
+**/*.pyc
+
+# Dados do cliente e da conexão com o Facebook
+midias
+resumo.txt
+config_postagem.json
+**/.conexao_facebook.json*
+**/*.parcial
+
+# Página antiga (substituída por web/index.html)
+web/configurar.html
+
+# Arquivos de deploy/documentação que não precisam estar na imagem
+Dockerfile
+.dockerignore
+DEPLOY.md
+supabase

@@ -1,19 +1,31 @@
-"""Painel web local para escolher mídia, gerar legenda e publicar ou agendar no Facebook.
+"""Painel web "Vitrine Diária": escolher mídia, gerar legenda e publicar ou agendar no Facebook.
 
-Uso (de qualquer pasta):
+Uso no computador (modo local, padrão):
     python my_first_agent/painel.py
 Depois abra http://127.0.0.1:8080 no navegador (deixe o terminal aberto).
 
-Usa só a biblioteca padrão do Python + as funções do agent.py. Escuta apenas em
-127.0.0.1, então só este computador acessa o painel.
+Na nuvem (Cloud Run, ARMAZENAMENTO=supabase) o painel escuta em 0.0.0.0:$PORT e exige login
+(Supabase Auth). Os dados ficam todos no repositorio.py (MySQL + pastas, ou Supabase).
+
+Variáveis do painel:
+  PAINEL_PORTA            porta no computador (padrão 8080; no Cloud Run vale a PORT)
+  PAINEL_EXIGIR_LOGIN     "1" exige login também no modo local
+  PAINEL_SEGREDO_SESSAO   segredo para assinar o cookie de sessão (obrigatório com login)
+  PAINEL_EMAILS           opcional: e-mails autorizados, separados por vírgula
+  PAINEL_HOSTS            opcional: hosts aceitos com login (ex.: vitrine-xyz.a.run.app)
+  SUPABASE_URL, SUPABASE_ANON_KEY   usados para conferir e-mail e senha no Supabase Auth
+
+Usa só a biblioteca padrão do Python (+ requests, já usado pelo projeto) e os módulos do projeto.
 """
-import filecmp
+import base64
+import hashlib
+import hmac
 import json
-import mimetypes
 import os
 import shutil
 import sys
 import threading
+import time
 from datetime import datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlparse
@@ -29,59 +41,127 @@ except ImportError:
     pass
 
 sys.path.insert(0, BASE_DIR)
+import requests  # noqa: E402
+
 import agent  # noqa: E402
 import facebook_conexao  # noqa: E402
+import repositorio  # noqa: E402
 
-PORTA = int(os.getenv("PAINEL_PORTA", "8080"))
 INDEX_HTML = os.path.join(BASE_DIR, "web", "index.html")
-ARQUIVO_CONFIG = os.path.join(BASE_DIR, "config_postagem.json")
+LOGIN_HTML = os.path.join(BASE_DIR, "web", "login.html")
+
+COOKIE_SESSAO = "vitrine_sessao"
+DURACAO_SESSAO_S = 7 * 24 * 60 * 60
+LIMITE_FALHAS_LOGIN = 5
+JANELA_FALHAS_S = 15 * 60
+LIMITE_JSON_BYTES = 1024 * 1024  # corpo máximo dos pedidos JSON
+LIMITE_DESCARTE_BYTES = 64 * 1024 * 1024  # acima disso fecha a conexão em vez de ler o corpo
+
+ROTAS_PUBLICAS_GET = ("/login", "/saude", "/api/sessao")
+ROTAS_PUBLICAS_POST = ("/api/login", "/api/sair")
 
 # Último erro da conexão com o Facebook, lido uma vez pela página (não vai na URL).
 _erro_conexao: dict = {}
 
-# Andamento do agendamento diário (roda em segundo plano; a página consulta a cada 2 s).
-_progresso = {"rodando": False, "total": 0, "feitos": 0, "atual": "", "resultados": [], "aviso": ""}
-_trava = threading.Lock()
+# Falhas de login por IP: {ip: [instantes]} (só em memória; zera ao reiniciar).
+_falhas_login: dict[str, list[float]] = {}
+_trava_login = threading.Lock()
 
 
-def ler_config() -> dict:
+# ============================================================ configuração
+
+def _env(nome: str) -> str:
+    return (os.getenv(nome) or "").strip()
+
+
+def _lista_env(nome: str) -> list[str]:
+    return [x.strip().lower() for x in _env(nome).split(",") if x.strip()]
+
+
+def login_obrigatorio() -> bool:
+    return repositorio.modo() == "supabase" or _env("PAINEL_EXIGIR_LOGIN") == "1"
+
+
+def _hostname(valor: str) -> str:
+    """Só o nome do host, sem porta e sem colchetes (aceita "[::1]:8080")."""
     try:
-        with open(ARQUIVO_CONFIG, encoding="utf-8") as f:
-            return json.load(f)
-    except (OSError, ValueError):
-        return {}
-
-
-def salvar_config(config: dict) -> None:
-    with open(ARQUIVO_CONFIG, "w", encoding="utf-8") as f:
-        json.dump(config, f, ensure_ascii=False, indent=2)
-
-
-def ler_resumo() -> str:
-    try:
-        with open(agent.ARQUIVO_RESUMO, encoding="utf-8") as f:
-            return f.read()
-    except OSError:
+        return (urlparse("//" + (valor or "").strip()).hostname or "").lower()
+    except ValueError:
         return ""
 
+
+# ============================================================ sessão (cookie assinado)
+
+def _b64(dados: bytes) -> str:
+    return base64.urlsafe_b64encode(dados).decode("ascii").rstrip("=")
+
+
+def _de_b64(texto: str) -> bytes:
+    return base64.urlsafe_b64decode(texto + "=" * (-len(texto) % 4))
+
+
+def _assinar(parte: str) -> str:
+    return hmac.new(_env("PAINEL_SEGREDO_SESSAO").encode("utf-8"), parte.encode("ascii"), hashlib.sha256).hexdigest()
+
+
+def criar_sessao(email: str) -> str:
+    parte = _b64(json.dumps({"email": email, "exp": int(time.time()) + DURACAO_SESSAO_S}).encode("utf-8"))
+    return f"{parte}.{_assinar(parte)}"
+
+
+def ler_sessao(valor: str) -> str | None:
+    """E-mail da sessão se o cookie for válido (assinatura, validade e e-mail ainda autorizado)."""
+    if not valor or "." not in valor or not _env("PAINEL_SEGREDO_SESSAO"):
+        return None
+    parte, assinatura = valor.rsplit(".", 1)
+    try:
+        if not hmac.compare_digest(_assinar(parte), assinatura):
+            return None
+        dados = json.loads(_de_b64(parte))
+        email = str(dados.get("email") or "")
+        if not email or float(dados.get("exp", 0)) < time.time():
+            return None
+    except (ValueError, TypeError, AttributeError):
+        return None
+    permitidos = _lista_env("PAINEL_EMAILS")
+    if permitidos and email.lower() not in permitidos:
+        return None
+    return email
+
+
+# ============================================================ limite de tentativas de login
+
+def _falhas_recentes(ip: str) -> int:
+    limite = time.time() - JANELA_FALHAS_S
+    with _trava_login:
+        recentes = [t for t in _falhas_login.get(ip, []) if t > limite]
+        if recentes:
+            _falhas_login[ip] = recentes
+        else:
+            _falhas_login.pop(ip, None)
+        return len(recentes)
+
+
+def _registrar_falha(ip: str) -> None:
+    with _trava_login:
+        _falhas_login.setdefault(ip, []).append(time.time())
+
+
+# ============================================================ mídias e agendamento
 
 def proximos_horarios(horario: str, quantidade: int) -> list[datetime]:
     """Um horário por dia, começando no 1º dia livre, dentro da janela da Meta (10 min a 30 dias).
 
-    Dias que já têm post agendado no banco são pulados, para não postar duas vezes no mesmo dia.
+    Dias que já têm post agendado no histórico são pulados, para não postar duas vezes no mesmo dia.
+    Os horários são do fuso do negócio (repositorio.FUSO), mesmo com o servidor em UTC.
     """
     hora, minuto = (int(x) for x in horario.split(":"))
-    agora = datetime.now().astimezone()
-    dias_ocupados = set()
-    conn = agent._conectar()
-    try:
-        cur = conn.cursor()
-        cur.execute("SELECT data_agendada FROM historico_posts WHERE status = 'agendado'")
-        for (data,) in cur.fetchall():
-            if data:
-                dias_ocupados.add(data.date())
-    finally:
-        conn.close()
+    agora = repositorio.agora()
+    dias_ocupados = {
+        r["data_agendada"].date()
+        for r in repositorio.registros().values()
+        if r["status"] == "agendado" and r["data_agendada"]
+    }
 
     horarios = []
     dia = agora.replace(hour=hora, minute=minuto, second=0, microsecond=0)
@@ -94,70 +174,18 @@ def proximos_horarios(horario: str, quantidade: int) -> list[datetime]:
     return horarios
 
 
-def _agendar_em_segundo_plano(horario: str) -> None:
-    def registrar(nome, ok, msg):
-        with _trava:
-            _progresso["resultados"].append({"nome": nome, "ok": ok, "mensagem": msg})
-            _progresso["feitos"] += 1
-
-    try:
-        novas = [m["nome"] for m in listar_midias() if m["status"] == "nova"]
-        horarios = proximos_horarios(horario, len(novas))
-        sobra = len(novas) - len(horarios)
-        with _trava:
-            _progresso["total"] = len(horarios)
-            if not novas:
-                _progresso["aviso"] = "Não há mídias novas para agendar."
-            elif sobra > 0:
-                _progresso["aviso"] = (
-                    f"{sobra} mídia(s) ficaram para depois: o Facebook só aceita agendar até 30 dias "
-                    "à frente. Volte daqui a alguns dias e clique em agendar de novo."
-                )
-
-        pendentes = list(novas)
-        for quando in horarios:
-            # Se uma mídia falhar, tenta a próxima no mesmo dia, para não deixar dia vazio.
-            while pendentes:
-                nome = pendentes.pop(0)
-                with _trava:
-                    _progresso["atual"] = f"{nome} → {quando:%d/%m %H:%M}"
-                legenda = agent.gerar_legenda(nome)
-                if legenda.startswith("Erro"):
-                    registrar(nome, False, legenda)
-                    continue
-                msg = agent.publicar_midia(nome, legenda, quando)
-                registrar(nome, msg.startswith("Sucesso"), msg)
-                if msg.startswith("Sucesso"):
-                    break
-    except Exception as e:
-        with _trava:
-            _progresso["aviso"] = f"Erro: {e}"
-    finally:
-        with _trava:
-            _progresso["rodando"] = False
-            _progresso["atual"] = ""
-
-
 def listar_midias() -> list[dict]:
-    """Todas as mídias da pasta, com o status registrado no banco."""
-    os.makedirs(agent.PASTA_MIDIAS, exist_ok=True)
-    nomes = sorted(
-        f for f in os.listdir(agent.PASTA_MIDIAS) if f.lower().endswith(agent.EXTENSOES_VALIDAS)
-    )
-    registros = {}
-    conn = agent._conectar()
-    try:
-        cur = conn.cursor()
-        cur.execute("SELECT filepath, status, post_id, data_agendada FROM historico_posts")
-        for filepath, status, post_id, data_agendada in cur.fetchall():
-            registros[os.path.basename(filepath)] = (status, post_id, data_agendada)
-    finally:
-        conn.close()
-
-    agora = datetime.now()
+    """Todas as mídias guardadas, com o status registrado no histórico (ordem por nome)."""
+    arquivos = repositorio.listar_arquivos()
+    registros = repositorio.registros()
+    agora = repositorio.agora().replace(tzinfo=None)  # data_agendada é hora do negócio, sem fuso
     midias = []
-    for nome in nomes:
-        status, post_id, data_agendada = registros.get(nome, ("nova", None, None))
+    for arquivo in sorted(arquivos, key=lambda a: a["nome"]):
+        nome = arquivo["nome"]
+        reg = registros.get(nome) or {}
+        status = reg.get("status") or "nova"
+        post_id = reg.get("post_id")
+        data_agendada = reg.get("data_agendada")
         if status == "pendente":
             status = "nova"  # só foi sorteada pelo agente, nada foi enviado
         if status == "agendado" and data_agendada and data_agendada <= agora:
@@ -165,7 +193,7 @@ def listar_midias() -> list[dict]:
         midias.append(
             {
                 "nome": nome,
-                "video": nome.lower().endswith(agent.EXTENSOES_VIDEO),
+                "video": nome.lower().endswith(repositorio.EXTENSOES_VIDEO),
                 "status": status,
                 "post_id": post_id,
                 "data_agendada": data_agendada.strftime("%Y-%m-%dT%H:%M") if data_agendada else None,
@@ -174,64 +202,240 @@ def listar_midias() -> list[dict]:
     return midias
 
 
+def _horario_valido(horario) -> str | None:
+    """"HH:MM" normalizado, ou None se inválido."""
+    try:
+        hora, minuto = (int(x) for x in str(horario).split(":"))
+    except ValueError:
+        return None
+    if not (0 <= hora <= 23 and 0 <= minuto <= 59):
+        return None
+    return f"{hora:02d}:{minuto:02d}"
+
+
+class _ErroPedido(Exception):
+    """Pedido inválido: vira resposta JSON com o código indicado."""
+
+    def __init__(self, mensagem: str, codigo: int = 400):
+        super().__init__(mensagem)
+        self.codigo = codigo
+
+
+# ============================================================ servidor
+
 class Painel(BaseHTTPRequestHandler):
-    def _json(self, dados, codigo=200):
+    # ------------------------------------------------------------ respostas
+    def _json(self, dados, codigo=200, cabecalhos: dict | None = None):
         corpo = json.dumps(dados, ensure_ascii=False).encode("utf-8")
         self.send_response(codigo)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(corpo)))
+        self.send_header("Cache-Control", "no-store")
+        for chave, valor in (cabecalhos or {}).items():
+            self.send_header(chave, valor)
         self.end_headers()
         self.wfile.write(corpo)
 
-    def _host_local(self) -> bool:
-        """Só aceita o painel aberto como localhost/127.0.0.1 (protege contra DNS rebinding)."""
-        host = (self.headers.get("Host") or "").rsplit(":", 1)[0].strip("[]").lower()
-        return host in ("localhost", "127.0.0.1", "::1")
+    def _redirecionar(self, destino: str, cache: str = "no-store"):
+        self.send_response(302)
+        self.send_header("Location", destino)
+        self.send_header("Cache-Control", cache)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    def _html(self, caminho: str):
+        try:
+            with open(caminho, "rb") as f:
+                corpo = f.read()
+        except OSError:
+            self.send_error(404, "Página não encontrada")
+            return
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(corpo)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Referrer-Policy", "same-origin")
+        self.end_headers()
+        self.wfile.write(corpo)
+
+    # ------------------------------------------------------------ segurança
+    def _host_permitido(self) -> bool:
+        """Sem login: só localhost (protege contra DNS rebinding). Com login: qualquer host ou PAINEL_HOSTS."""
+        host = _hostname(self.headers.get("Host") or "")
+        if not login_obrigatorio():
+            return host in ("localhost", "127.0.0.1", "::1")
+        permitidos = [_hostname(h) for h in _lista_env("PAINEL_HOSTS")]
+        return not permitidos or host in permitidos
 
     def _post_confiavel(self) -> bool:
         """POST só da própria página: outro site aberto no navegador não consegue disparar ações."""
         origem = self.headers.get("Origin")
         if origem:
-            hostname = (urlparse(origem).hostname or "").lower()
-            if hostname not in ("localhost", "127.0.0.1", "::1"):
+            try:
+                hostname_origem = (urlparse(origem).hostname or "").lower()
+            except ValueError:
+                return False
+            if not hostname_origem or hostname_origem != _hostname(self.headers.get("Host") or ""):
                 return False
         # Cabeçalho próprio obriga o navegador a fazer "preflight", que este servidor não autoriza.
         return self.headers.get("X-Vitrine") == "1"
 
-    def _redirecionar(self, destino: str):
-        self.send_response(302)
-        self.send_header("Location", destino)
-        self.send_header("Cache-Control", "no-store")
-        self.end_headers()
+    def _cookie(self, nome: str) -> str:
+        for pedaco in (self.headers.get("Cookie") or "").split(";"):
+            chave, _, valor = pedaco.strip().partition("=")
+            if chave == nome:
+                return valor
+        return ""
 
-    def _retorno_facebook(self, query: dict):
-        """Volta do diálogo oficial da Meta."""
-        if query.get("error"):
-            motivo = query.get("error_reason", [""])[0]
-            situacao = "cancelado" if motivo == "user_denied" or query["error"][0] == "access_denied" else "erro"
-            self._redirecionar(f"/?conexao={situacao}#conectar")
-            return
+    def _email_sessao(self) -> str | None:
+        return ler_sessao(self._cookie(COOKIE_SESSAO))
+
+    def _https(self) -> bool:
+        return (self.headers.get("X-Forwarded-Proto") or "").split(",")[0].strip().lower() == "https"
+
+    def _cabecalho_cookie(self, valor: str, max_age: int) -> str:
+        cookie = f"{COOKIE_SESSAO}={valor}; HttpOnly; SameSite=Lax; Path=/; Max-Age={max_age}"
+        return cookie + "; Secure" if self._https() else cookie
+
+    def _ip(self) -> str:
+        encaminhado = (self.headers.get("X-Forwarded-For") or "").split(",")[0].strip()
+        return encaminhado or self.client_address[0]
+
+    def _sem_sessao(self, caminho: str):
+        if caminho.startswith("/api/"):
+            self._json({"erro": "Faça login para continuar.", "login": True}, 401)
+        else:
+            self._redirecionar("/login")
+
+    # ------------------------------------------------------------ leitura do corpo
+    def _tamanho_corpo(self) -> int:
         try:
-            resultado = facebook_conexao.concluir_login(
-                query.get("code", [""])[0], query.get("state", [""])[0]
-            )
-        except facebook_conexao.ErroConexao as e:
-            _erro_conexao.update(mensagem=str(e), de_novo=bool(getattr(e, "pedir_de_novo", False)))
-            self._redirecionar("/?conexao=erro#conectar")
+            tamanho = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            raise _ErroPedido("Content-Length inválido.")
+        if tamanho < 0:
+            raise _ErroPedido("Content-Length inválido.")
+        return tamanho
+
+    def _descartar_corpo(self, tamanho: int):
+        """Lê e joga fora o corpo (o navegador só vê a resposta se o envio terminar)."""
+        if tamanho > LIMITE_DESCARTE_BYTES:
+            self.close_connection = True
             return
-        self._redirecionar(f"/?conexao={'ok' if resultado['etapa'] == 'conectada' else 'escolher'}#conectar")
+        while tamanho > 0:
+            bloco = self.rfile.read(min(1024 * 1024, tamanho))
+            if not bloco:
+                break
+            tamanho -= len(bloco)
 
     def _ler_json(self) -> dict:
-        tamanho = int(self.headers.get("Content-Length") or 0)
-        return json.loads(self.rfile.read(tamanho) or b"{}")
+        tamanho = self._tamanho_corpo()
+        if tamanho > LIMITE_JSON_BYTES:
+            self.close_connection = True
+            raise _ErroPedido("Pedido grande demais.", 413)
+        try:
+            dados = json.loads(self.rfile.read(tamanho) or b"{}")
+        except ValueError:
+            raise _ErroPedido("JSON inválido.")
+        if not isinstance(dados, dict):
+            raise _ErroPedido("JSON inválido.")
+        return dados
+
+    # ------------------------------------------------------------ despacho com tratamento de erros
+    def _executar(self, funcao, caminho: str):
+        try:
+            funcao(caminho)
+        except _ErroPedido as e:
+            self._json({"erro": str(e)}, e.codigo)
+        except repositorio.ErroBanco as e:
+            self._json({"erro": str(e)}, 503)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+        except Exception as e:
+            # Só o tipo do erro: a mensagem pode conter URLs com tokens.
+            print(f"Erro inesperado em {caminho}: {type(e).__name__}", file=sys.stderr, flush=True)
+            try:
+                self._json({"erro": "Erro interno no painel. Tente de novo."}, 500)
+            except OSError:
+                pass
 
     def do_GET(self):
-        if not self._host_local():
+        if not self._host_permitido():
             self.send_error(403)
             return
+        caminho = urlparse(self.path).path
+        if login_obrigatorio() and caminho not in ROTAS_PUBLICAS_GET and not self._email_sessao():
+            self._sem_sessao(caminho)
+            return
+        self._executar(self._get, caminho)
+
+    def do_POST(self):
+        if not self._host_permitido() or not self._post_confiavel():
+            self.send_error(403)
+            return
+        caminho = urlparse(self.path).path
+        if login_obrigatorio() and caminho not in ROTAS_PUBLICAS_POST and not self._email_sessao():
+            try:
+                self._descartar_corpo(self._tamanho_corpo())
+            except _ErroPedido:
+                self.close_connection = True
+            self._sem_sessao(caminho)
+            return
+        self._executar(self._post, caminho)
+
+    # ------------------------------------------------------------ GET
+    def _get(self, caminho: str):
         url = urlparse(self.path)
-        caminho = url.path
-        if caminho == "/conectar/facebook":
+        if caminho == "/":
+            self._html(INDEX_HTML)
+        elif caminho == "/login":
+            if login_obrigatorio() and self._email_sessao():
+                self._redirecionar("/")
+            else:
+                self._html(LOGIN_HTML)
+        elif caminho == "/saude":
+            try:
+                repositorio.verificar()
+            except repositorio.ErroBanco:
+                self._json({"ok": False}, 503)
+                return
+            self._json({"ok": True})
+        elif caminho == "/api/sessao":
+            self._json(
+                {
+                    "modo": repositorio.modo(),
+                    "login_obrigatorio": login_obrigatorio(),
+                    "email": self._email_sessao() if login_obrigatorio() else None,
+                }
+            )
+        elif caminho == "/api/config":
+            contagem: dict[str, int] = {}
+            for m in listar_midias():
+                contagem[m["status"]] = contagem.get(m["status"], 0) + 1
+            nuvem = repositorio.modo() == "supabase"
+            self._json(
+                {
+                    "horario": repositorio.ler_config("horario", "") or "",
+                    "resumo": repositorio.ler_config("resumo", "") or "",
+                    "contagem": contagem,
+                    "modo": repositorio.modo(),
+                    "upload_direto": nuvem,
+                    "limite_upload_bytes": repositorio.LIMITE_UPLOAD_NUVEM if nuvem else None,
+                }
+            )
+        elif caminho == "/api/midias":
+            self._json({"midias": listar_midias()})
+        elif caminho == "/api/facebook/status":
+            dados = facebook_conexao.status()
+            dados["paginas"] = facebook_conexao.paginas_para_escolher()
+            if _erro_conexao:
+                dados["erro_conexao"] = dict(_erro_conexao)
+                _erro_conexao.clear()
+            self._json(dados)
+        elif caminho.startswith("/midia/"):
+            self._enviar_midia(unquote(caminho[len("/midia/"):]))
+        elif caminho == "/conectar/facebook":
             try:
                 destino = facebook_conexao.url_de_login(pedir_de_novo=bool(parse_qs(url.query).get("de_novo")))
             except facebook_conexao.ErroConexao as e:
@@ -241,86 +445,72 @@ class Painel(BaseHTTPRequestHandler):
             self._redirecionar(destino)
         elif caminho == "/conectar/facebook/retorno":
             self._retorno_facebook(parse_qs(url.query))
-        elif caminho == "/api/facebook/status":
-            dados = facebook_conexao.status()
-            dados["paginas"] = facebook_conexao.paginas_para_escolher()
-            if _erro_conexao:
-                dados["erro_conexao"] = dict(_erro_conexao)
-                _erro_conexao.clear()
-            self._json(dados)
-        elif caminho == "/":
-            with open(INDEX_HTML, "rb") as f:
-                corpo = f.read()
-            self.send_response(200)
-            self.send_header("Content-Type", "text/html; charset=utf-8")
-            self.send_header("Content-Length", str(len(corpo)))
-            self.end_headers()
-            self.wfile.write(corpo)
         elif caminho == "/configurar":
             # Endereço antigo: tudo agora fica na página principal.
-            self.send_response(302)
-            self.send_header("Location", "/#configurar")
-            self.end_headers()
-        elif caminho == "/api/config":
-            try:
-                midias = listar_midias()
-            except Exception as e:
-                self._json({"erro": f"Erro ao ler mídias/banco: {e}"}, 500)
-                return
-            contagem = {}
-            for m in midias:
-                contagem[m["status"]] = contagem.get(m["status"], 0) + 1
-            self._json(
-                {
-                    "horario": ler_config().get("horario", ""),
-                    "resumo": ler_resumo(),
-                    "contagem": contagem,
-                }
-            )
-        elif caminho == "/api/progresso":
-            with _trava:
-                self._json(dict(_progresso, resultados=list(_progresso["resultados"])))
-        elif caminho == "/api/midias":
-            try:
-                self._json({"midias": listar_midias()})
-            except Exception as e:
-                self._json({"erro": f"Erro ao ler mídias/banco: {e}"}, 500)
-        elif caminho.startswith("/midia/"):
-            # _caminho_da_midia usa só o nome final: impede sair da pasta de mídias.
-            arquivo = agent._caminho_da_midia(unquote(caminho[len("/midia/"):]))
-            if not arquivo.lower().endswith(agent.EXTENSOES_VALIDAS) or not os.path.isfile(arquivo):
-                self.send_error(404)
-                return
-            self.send_response(200)
-            self.send_header(
-                "Content-Type", mimetypes.guess_type(arquivo)[0] or "application/octet-stream"
-            )
-            self.send_header("Content-Length", str(os.path.getsize(arquivo)))
-            self.end_headers()
-            with open(arquivo, "rb") as f:
-                try:
-                    shutil.copyfileobj(f, self.wfile)
-                except (BrokenPipeError, ConnectionResetError):
-                    pass  # navegador cancelou (comum com vídeo)
+            self._redirecionar("/#configurar")
         else:
             self.send_error(404)
 
-    def do_POST(self):
-        if not self._host_local() or not self._post_confiavel():
-            self.send_error(403)
+    def _enviar_midia(self, nome_pedido: str):
+        nome = repositorio.nome_seguro(nome_pedido)
+        if not nome or not repositorio.extensao_valida(nome):
+            self.send_error(404)
             return
+        if repositorio.modo() == "supabase":
+            try:
+                link = repositorio.link_temporario(nome)
+            except repositorio.ErroBanco as e:
+                if getattr(e, "status", None) in (400, 404):
+                    self.send_error(404)
+                    return
+                raise
+            self._redirecionar(link, cache="private, max-age=1800")
+            return
+        if not repositorio.existe_arquivo(nome):
+            self.send_error(404)
+            return
+        try:
+            with repositorio.arquivo_local(nome) as arquivo:
+                with open(arquivo, "rb") as f:
+                    self.send_response(200)
+                    self.send_header("Content-Type", repositorio.mime_de(nome))
+                    self.send_header("Content-Length", str(os.fstat(f.fileno()).st_size))
+                    self.end_headers()
+                    try:
+                        shutil.copyfileobj(f, self.wfile)
+                    except (BrokenPipeError, ConnectionResetError):
+                        pass  # navegador cancelou (comum com vídeo)
+        except FileNotFoundError:
+            self.send_error(404)
+
+    def _retorno_facebook(self, query: dict):
+        """Volta do diálogo oficial da Meta."""
+        if query.get("error"):
+            motivo = query.get("error_reason", [""])[0]
+            situacao = "cancelado" if motivo == "user_denied" or query["error"][0] == "access_denied" else "erro"
+            self._redirecionar(f"/?conexao={situacao}#conectar")
+            return
+        try:
+            resultado = facebook_conexao.concluir_login(query.get("code", [""])[0], query.get("state", [""])[0])
+        except facebook_conexao.ErroConexao as e:
+            _erro_conexao.update(mensagem=str(e), de_novo=bool(getattr(e, "pedir_de_novo", False)))
+            self._redirecionar("/?conexao=erro#conectar")
+            return
+        self._redirecionar(f"/?conexao={'ok' if resultado['etapa'] == 'conectada' else 'escolher'}#conectar")
+
+    # ------------------------------------------------------------ POST
+    def _post(self, caminho: str):
         url = urlparse(self.path)
-        caminho = url.path
         if caminho == "/api/upload":
             self._receber_arquivo(parse_qs(url.query).get("nome", [""])[0])
             return
-        try:
-            dados = self._ler_json()
-        except ValueError:
-            self._json({"erro": "JSON inválido."}, 400)
-            return
+        dados = self._ler_json()
 
-        if caminho.startswith("/api/facebook/"):
+        if caminho == "/api/login":
+            self._login(dados)
+        elif caminho == "/api/sair":
+            self._json({"ok": True}, cabecalhos={"Set-Cookie": self._cabecalho_cookie("", 0)})
+        elif caminho.startswith("/api/facebook/"):
             try:
                 if caminho == "/api/facebook/escolher":
                     self._json(facebook_conexao.escolher_pagina(str(dados.get("page_id", ""))))
@@ -332,115 +522,198 @@ class Painel(BaseHTTPRequestHandler):
                     self.send_error(404)
             except facebook_conexao.ErroConexao as e:
                 self._json({"erro": str(e)}, 400)
-            return
-
-        if caminho in ("/api/publicar", "/api/agendar_diario") and not facebook_conexao.credenciais():
-            self._json(
-                {"erro": "Conecte sua Página do Facebook antes de agendar.", "precisa_conectar": True}, 409
-            )
-            return
-
-        if caminho == "/api/legenda":
-            texto = agent.gerar_legenda(dados.get("nome", ""), dados.get("instrucoes", ""))
+        elif caminho == "/api/upload/preparar":
+            self._preparar_envio(dados)
+        elif caminho == "/api/resumo":
+            texto = dados.get("texto") if isinstance(dados.get("texto"), str) else ""
+            if not texto.strip():
+                self._json({"erro": "O resumo está vazio."}, 400)
+                return
+            repositorio.salvar_config("resumo", texto.strip() + "\n")
+            self._json({"mensagem": "Resumo salvo."})
+        elif caminho == "/api/legenda":
+            texto = agent.gerar_legenda(str(dados.get("nome") or ""), str(dados.get("instrucoes") or ""))
             if texto.startswith("Erro"):
                 self._json({"erro": texto}, 502)
             else:
                 self._json({"legenda": texto})
-
         elif caminho == "/api/publicar":
-            nome = dados.get("nome", "")
-            legenda = (dados.get("legenda") or "").strip()
-            if not legenda:
-                self._json({"erro": "Escreva ou gere uma legenda antes de publicar."}, 400)
-                return
-            agendar_para = None
-            if dados.get("data_hora"):
-                try:
-                    # "2026-12-10T14:30" vindo do navegador = hora local deste computador.
-                    agendar_para = datetime.fromisoformat(dados["data_hora"]).astimezone()
-                except ValueError:
-                    self._json({"erro": "Data/hora inválida."}, 400)
-                    return
-            msg = agent.publicar_midia(nome, legenda, agendar_para)
-            if msg.startswith("Sucesso"):
-                self._json({"mensagem": msg})
-            else:
-                self._json({"erro": msg}, 400)
-        elif caminho == "/api/resumo":
-            texto = (dados.get("texto") or "").strip()
-            if not texto:
-                self._json({"erro": "O arquivo resumo está vazio."}, 400)
-                return
-            with open(agent.ARQUIVO_RESUMO, "w", encoding="utf-8") as f:
-                f.write(texto + "\n")
-            self._json({"mensagem": "Resumo salvo."})
-
-        elif caminho == "/api/agendar_diario":
-            horario = dados.get("horario", "")
-            try:
-                hora, minuto = (int(x) for x in horario.split(":"))
-                assert 0 <= hora <= 23 and 0 <= minuto <= 59
-            except (ValueError, AssertionError):
-                self._json({"erro": "Horário inválido. Use HH:MM."}, 400)
-                return
-            if not ler_resumo().strip():
-                self._json({"erro": "Envie o arquivo resumo antes de agendar."}, 400)
-                return
-            with _trava:
-                if _progresso["rodando"]:
-                    self._json({"erro": "Já existe um agendamento em andamento."}, 409)
-                    return
-                _progresso.update(
-                    rodando=True, total=0, feitos=0, atual="", resultados=[], aviso=""
-                )
-            salvar_config({**ler_config(), "horario": f"{hora:02d}:{minuto:02d}"})
-            threading.Thread(
-                target=_agendar_em_segundo_plano, args=(f"{hora:02d}:{minuto:02d}",), daemon=True
-            ).start()
-            self._json({"mensagem": "Agendamento iniciado."})
+            self._publicar(dados)
+        elif caminho == "/api/agendar_diario/proximo":
+            self._agendar_proximo(dados)
         else:
             self.send_error(404)
 
-    def _receber_arquivo(self, nome_original: str):
-        """Grava um arquivo enviado pela página na pasta de mídias (corpo = bytes do arquivo)."""
-        nome = os.path.basename(unquote(nome_original).replace("\\", "/")).strip()
-        tamanho = int(self.headers.get("Content-Length") or 0)
-        if not nome or not nome.lower().endswith(agent.EXTENSOES_VALIDAS):
-            self.rfile.read(tamanho)
+    def _precisa_conectar(self) -> bool:
+        if facebook_conexao.credenciais():
+            return False
+        self._json({"erro": "Conecte sua Página do Facebook antes de agendar.", "precisa_conectar": True}, 409)
+        return True
+
+    def _login(self, dados: dict):
+        if not login_obrigatorio():
+            self._json({"erro": "Este painel não usa login."}, 400)
+            return
+        ip = self._ip()
+        if _falhas_recentes(ip) >= LIMITE_FALHAS_LOGIN:
+            self._json({"erro": "Muitas tentativas. Espere alguns minutos."}, 429)
+            return
+        email = dados.get("email") if isinstance(dados.get("email"), str) else ""
+        senha = dados.get("senha") if isinstance(dados.get("senha"), str) else ""
+        email = email.strip()
+        recusa = {"erro": "E-mail ou senha incorretos."}
+        if not email or not senha:
+            _registrar_falha(ip)
+            self._json(recusa, 401)
+            return
+        try:
+            r = requests.post(
+                f"{_env('SUPABASE_URL').rstrip('/')}/auth/v1/token?grant_type=password",
+                headers={"apikey": _env("SUPABASE_ANON_KEY"), "Content-Type": "application/json"},
+                json={"email": email, "password": senha},
+                timeout=15,
+            )
+        except requests.exceptions.RequestException:
+            self._json({"erro": "Não foi possível conferir o login agora. Tente de novo em instantes."}, 503)
+            return
+        email_confirmado = ""
+        if r.status_code == 200:
+            try:
+                usuario = (r.json() or {}).get("user") or {}
+                email_confirmado = str(usuario.get("email") or "").strip().lower()
+            except (ValueError, AttributeError):
+                email_confirmado = ""
+        elif r.status_code >= 500:
+            self._json({"erro": "Não foi possível conferir o login agora. Tente de novo em instantes."}, 503)
+            return
+        permitidos = _lista_env("PAINEL_EMAILS")
+        if not email_confirmado or (permitidos and email_confirmado not in permitidos):
+            _registrar_falha(ip)
+            self._json(recusa, 401)
+            return
+        self._json(
+            {"ok": True},
+            cabecalhos={"Set-Cookie": self._cabecalho_cookie(criar_sessao(email_confirmado), DURACAO_SESSAO_S)},
+        )
+
+    def _preparar_envio(self, dados: dict):
+        if repositorio.modo() != "supabase":
+            self._json({"erro": "O envio direto só existe na nuvem. Use o envio normal."}, 400)
+            return
+        nome = repositorio.nome_seguro(str(dados.get("nome") or ""))
+        if not nome or not repositorio.extensao_valida(nome):
             self._json({"erro": f"Tipo de arquivo não aceito: {nome}"}, 400)
             return
-        os.makedirs(agent.PASTA_MIDIAS, exist_ok=True)
-        destino = os.path.join(agent.PASTA_MIDIAS, nome)
-        temporario = destino + ".parcial"
-        restante = tamanho
-        with open(temporario, "wb") as f:
-            while restante > 0:
-                bloco = self.rfile.read(min(1024 * 1024, restante))
-                if not bloco:
-                    break
-                f.write(bloco)
-                restante -= len(bloco)
-        if restante > 0:
-            os.remove(temporario)
-            self._json({"erro": f"Envio de {nome} interrompido."}, 400)
+        try:
+            tamanho = int(dados.get("tamanho"))
+        except (TypeError, ValueError):
+            self._json({"erro": "Tamanho do arquivo inválido."}, 400)
             return
-        if os.path.exists(destino):
-            if filecmp.cmp(temporario, destino, shallow=False):
-                os.remove(temporario)
-                self._json({"mensagem": "já existia", "nome": nome})
-                return
-            # Mesmo nome, conteúdo diferente: guarda com outro nome em vez de sobrescrever.
-            base, ext = os.path.splitext(nome)
-            n = 2
-            while os.path.exists(os.path.join(agent.PASTA_MIDIAS, f"{base}_{n}{ext}")):
-                n += 1
-            nome = f"{base}_{n}{ext}"
-            destino = os.path.join(agent.PASTA_MIDIAS, nome)
-        os.replace(temporario, destino)
-        self._json({"mensagem": "enviado", "nome": nome})
+        if tamanho <= 0:
+            self._json({"erro": "O arquivo está vazio."}, 400)
+            return
+        if tamanho > repositorio.LIMITE_UPLOAD_NUVEM:
+            self._json({"erro": "O arquivo passa de 50 MB, o limite do plano grátis."}, 400)
+            return
+        final, ja_existia = repositorio.nome_livre(nome, tamanho)
+        if ja_existia:
+            self._json({"ja_existia": True, "nome": final, "url": None})
+        else:
+            self._json({"ja_existia": False, "nome": final, "url": repositorio.url_envio_direto(final)})
 
+    def _publicar(self, dados: dict):
+        if self._precisa_conectar():
+            return
+        nome = str(dados.get("nome") or "")
+        legenda = (dados.get("legenda") or "").strip() if isinstance(dados.get("legenda"), str) else ""
+        if not legenda:
+            self._json({"erro": "Escreva ou gere uma legenda antes de publicar."}, 400)
+            return
+        agendar_para = None
+        if dados.get("data_hora"):
+            try:
+                # "2026-12-10T14:30" vindo do navegador = hora do negócio (o servidor pode estar em UTC).
+                agendar_para = repositorio.para_fuso(datetime.fromisoformat(str(dados["data_hora"])))
+            except ValueError:
+                self._json({"erro": "Data/hora inválida."}, 400)
+                return
+        msg = agent.publicar_midia(nome, legenda, agendar_para)
+        if msg.startswith("Sucesso"):
+            self._json({"mensagem": msg})
+        else:
+            self._json({"erro": msg}, 400)
+
+    def _agendar_proximo(self, dados: dict):
+        """Agenda UMA mídia nova no próximo dia livre. O navegador chama em laço até "fim"."""
+        horario = _horario_valido(dados.get("horario", ""))
+        if not horario:
+            self._json({"erro": "Horário inválido. Use HH:MM."}, 400)
+            return
+        if not (repositorio.ler_config("resumo", "") or "").strip():
+            self._json({"erro": "Envie o resumo do negócio antes de agendar."}, 400)
+            return
+        if self._precisa_conectar():
+            return
+        repositorio.salvar_config("horario", horario)
+
+        pular = dados.get("pular") if isinstance(dados.get("pular"), list) else []
+        pular = {str(p) for p in pular}
+        novas = [m["nome"] for m in listar_midias() if m["status"] == "nova" and m["nome"] not in pular]
+        if not novas:
+            self._json({"feito": None, "restantes": 0, "fim": True, "aviso": ""})
+            return
+
+        dias = proximos_horarios(horario, 1)
+        if not dias:
+            self._json(
+                {
+                    "feito": None,
+                    "restantes": len(novas),
+                    "fim": True,
+                    "aviso": (
+                        f"{len(novas)} mídia(s) ficaram para depois: o Facebook só aceita agendar até 30 dias "
+                        "à frente. Volte daqui a alguns dias e clique em agendar de novo."
+                    ),
+                }
+            )
+            return
+
+        nome = novas[0]
+        legenda = agent.gerar_legenda(nome)
+        if legenda.startswith("Erro"):
+            feito = {"nome": nome, "ok": False, "mensagem": legenda}
+        else:
+            msg = agent.publicar_midia(nome, legenda, dias[0])
+            feito = {"nome": nome, "ok": msg.startswith("Sucesso"), "mensagem": msg}
+        restantes = len(novas) - 1
+        self._json({"feito": feito, "restantes": restantes, "fim": restantes == 0, "aviso": ""})
+
+    def _receber_arquivo(self, nome_original: str):
+        """Modo local: grava um arquivo enviado pela página na pasta de mídias (corpo = bytes do arquivo)."""
+        tamanho = self._tamanho_corpo()
+        if repositorio.modo() == "supabase":
+            self._descartar_corpo(tamanho)
+            self._json({"erro": "Use o envio direto."}, 400)
+            return
+        nome = repositorio.nome_seguro(nome_original)
+        if not nome or not repositorio.extensao_valida(nome):
+            self._descartar_corpo(tamanho)
+            self._json({"erro": f"Tipo de arquivo não aceito: {nome}"}, 400)
+            return
+        if tamanho <= 0:
+            self._json({"erro": "O arquivo está vazio."}, 400)
+            return
+        final, ja_existia = repositorio.nome_livre(nome, tamanho)
+        if ja_existia:
+            self._descartar_corpo(tamanho)
+            self._json({"mensagem": "já existia", "nome": final})
+            return
+        final = repositorio.salvar_arquivo_local(final, self.rfile, tamanho)
+        self._json({"mensagem": "enviado", "nome": final})
+
+    # ------------------------------------------------------------ log
     def log_message(self, formato, *args):
-        if "/midia/" in self.path or "/api/progresso" in self.path:  # menos ruído no terminal
+        if "/midia/" in self.path:  # menos ruído no terminal
             return
         if "/conectar/facebook/retorno" in self.path:
             # Nunca grava o `code` de autorização no terminal.
@@ -452,8 +725,21 @@ class Painel(BaseHTTPRequestHandler):
 
 
 def main():
-    servidor = ThreadingHTTPServer(("127.0.0.1", PORTA), Painel)
-    print(f"Painel rodando em http://127.0.0.1:{PORTA}  (Ctrl+C para parar)", flush=True)
+    porta = int(_env("PORT") or _env("PAINEL_PORTA") or "8080")
+    endereco = "0.0.0.0" if _env("PORT") else "127.0.0.1"
+    if login_obrigatorio():
+        faltando = [v for v in ("PAINEL_SEGREDO_SESSAO", "SUPABASE_URL", "SUPABASE_ANON_KEY") if not _env(v)]
+        if faltando:
+            print(
+                "Erro: o painel exige login, mas faltam as variáveis: " + ", ".join(faltando) + ".\n"
+                "Defina-as no .env (ou nas variáveis do Cloud Run) e rode de novo.",
+                file=sys.stderr,
+                flush=True,
+            )
+            sys.exit(1)
+    servidor = ThreadingHTTPServer((endereco, porta), Painel)
+    mostrar = "127.0.0.1" if endereco == "127.0.0.1" else endereco
+    print(f"Painel rodando em http://{mostrar}:{porta}  (modo {repositorio.modo()}; Ctrl+C para parar)", flush=True)
     try:
         servidor.serve_forever()
     except KeyboardInterrupt:
