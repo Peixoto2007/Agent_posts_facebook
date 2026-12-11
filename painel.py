@@ -52,8 +52,9 @@ LOGIN_HTML = os.path.join(BASE_DIR, "web", "login.html")
 
 COOKIE_SESSAO = "vitrine_sessao"
 DURACAO_SESSAO_S = 7 * 24 * 60 * 60
-LIMITE_FALHAS_LOGIN = 5
-JANELA_FALHAS_S = 15 * 60
+# Bloqueio de login após erros seguidos (por IP). Ajustável no Render/.env.
+LIMITE_FALHAS_LOGIN = int(os.getenv("PAINEL_TENTATIVAS_LOGIN", "5"))
+JANELA_FALHAS_S = int(float(os.getenv("PAINEL_BLOQUEIO_MINUTOS", "3")) * 60)
 LIMITE_JSON_BYTES = 1024 * 1024  # corpo máximo dos pedidos JSON
 LIMITE_DESCARTE_BYTES = 64 * 1024 * 1024  # acima disso fecha a conexão em vez de ler o corpo
 
@@ -397,7 +398,9 @@ class Painel(BaseHTTPRequestHandler):
         elif caminho == "/saude":
             try:
                 repositorio.verificar()
-            except repositorio.ErroBanco:
+            except repositorio.ErroBanco as e:
+                # O motivo vai só para o log do servidor (a rota é pública).
+                print(f"/saude falhou: {e}", file=sys.stderr, flush=True)
                 self._json({"ok": False}, 503)
                 return
             self._json({"ok": True})
@@ -556,7 +559,8 @@ class Painel(BaseHTTPRequestHandler):
             return
         ip = self._ip()
         if _falhas_recentes(ip) >= LIMITE_FALHAS_LOGIN:
-            self._json({"erro": "Muitas tentativas. Espere alguns minutos."}, 429)
+            minutos = max(1, round(JANELA_FALHAS_S / 60))
+            self._json({"erro": f"Muitas tentativas. Espere {minutos} minuto{'s' if minutos > 1 else ''} e tente de novo."}, 429)
             return
         email = dados.get("email") if isinstance(dados.get("email"), str) else ""
         senha = dados.get("senha") if isinstance(dados.get("senha"), str) else ""

@@ -35,6 +35,12 @@ create table if not exists public.configuracoes (
 alter table public.midias        enable row level security;
 alter table public.configuracoes enable row level security;
 
+-- Projetos novos podem não liberar a Data API para tabelas criadas por SQL.
+-- Libera só a chave secreta (service_role), usada pelo servidor. A publishable
+-- (anon) continua sem acesso: RLS ligado e nenhuma política.
+grant usage on schema public to service_role;
+grant select, insert, update, delete on public.midias, public.configuracoes to service_role;
+
 -- ---------------------------------------------------------------------
 -- 4. Bucket privado para os arquivos (limite de 50 MB por arquivo)
 -- ---------------------------------------------------------------------
