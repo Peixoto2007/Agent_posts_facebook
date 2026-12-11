@@ -732,7 +732,7 @@ def main():
         if faltando:
             print(
                 "Erro: o painel exige login, mas faltam as variáveis: " + ", ".join(faltando) + ".\n"
-                "Defina-as no .env (ou nas variáveis do Cloud Run) e rode de novo.",
+                "Defina-as no .env (ou nas variáveis do serviço no Render/Cloud Run) e rode de novo.",
                 file=sys.stderr,
                 flush=True,
             )

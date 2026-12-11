@@ -1,0 +1,41 @@
+# Blueprint do Render: cria o serviço do painel a partir do Dockerfile.
+# Render > New > Blueprint > escolher este repositório. Os campos com sync: false
+# são pedidos na tela na primeira vez (os valores ficam só no Render, não no git).
+services:
+  - type: web
+    name: vitrine-diaria
+    runtime: docker
+    plan: free
+    region: virginia          # a região do Render mais perto do Brasil
+    dockerfilePath: ./Dockerfile
+    autoDeploy: true          # cada git push no branch principal publica de novo
+    envVars:
+      # Modo nuvem: banco, fotos e login no Supabase
+      - key: ARMAZENAMENTO
+        value: supabase
+      - key: FUSO_HORARIO
+        value: America/Sao_Paulo
+      - key: SUPABASE_BUCKET
+        value: midias
+      - key: SUPABASE_URL
+        sync: false           # https://xxxx.supabase.co
+      - key: SUPABASE_SERVICE_KEY
+        sync: false           # Secret key (sb_secret_...)
+      - key: SUPABASE_ANON_KEY
+        sync: false           # Publishable key (sb_publishable_...)
+
+      # Login do painel
+      - key: PAINEL_EMAILS
+        sync: false           # e-mail(s) liberados, separados por vírgula
+      - key: PAINEL_SEGREDO_SESSAO
+        generateValue: true   # o Render gera um valor aleatório
+
+      # Facebook (o endereço de retorno é montado sozinho com RENDER_EXTERNAL_URL)
+      - key: FACEBOOK_APP_ID
+        sync: false
+      - key: FACEBOOK_APP_SECRET
+        sync: false
+
+      # Gemini (legendas)
+      - key: GOOGLE_API_KEY
+        sync: false

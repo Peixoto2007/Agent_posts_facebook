@@ -67,8 +67,18 @@ def _app_secret() -> str:
 
 
 def redirect_uri() -> str:
-    padrao = f"http://localhost:{os.getenv('PAINEL_PORTA', '8080')}/conectar/facebook/retorno"
-    return os.getenv("FACEBOOK_REDIRECT_URI", padrao).strip()
+    """Endereço de volta do login da Meta.
+
+    1º FACEBOOK_REDIRECT_URI, se definida. 2º No Render, o endereço público do serviço
+    (RENDER_EXTERNAL_URL, que o próprio Render define). 3º localhost, para rodar no PC.
+    """
+    explicito = os.getenv("FACEBOOK_REDIRECT_URI", "").strip()
+    if explicito:
+        return explicito
+    publico = os.getenv("RENDER_EXTERNAL_URL", "").strip().rstrip("/")
+    if publico:
+        return f"{publico}/conectar/facebook/retorno"
+    return f"http://localhost:{os.getenv('PAINEL_PORTA', '8080')}/conectar/facebook/retorno"
 
 
 def configurado() -> bool:

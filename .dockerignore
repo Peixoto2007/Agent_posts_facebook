@@ -28,3 +28,6 @@ Dockerfile
 .dockerignore
 DEPLOY.md
 supabase
+DEPLOY-RENDER.md
+render.yaml
+.github
