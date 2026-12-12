@@ -6,62 +6,67 @@
 <title>Entrar no painel · Vitrine Diária</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
+  /* Cinza-azulado de rede social, azul próprio da Vitrine (não o azul oficial do Facebook). */
   :root {
-    --tinta: #1c2033;
-    --suave: #5e6478;
-    --papel: #f1f3f6;
+    --tinta: #1c1e21;
+    --suave: #606770;
+    --papel: #f0f2f5;
     --branco: #ffffff;
-    --linha: #dde1e8;
-    --verde: #0b6e4f;
-    --verde-escuro: #08583f;
-    --sol: #ffc93c;
-    --erro: #b3261e;
-    --erro-claro: #fdecea;
-    --titulo: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
-    --texto: "Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif;
-    --raio: 14px;
-    --sombra: 0 1px 2px rgba(28, 32, 51, .06), 0 8px 24px -12px rgba(28, 32, 51, .18);
+    --linha: #dadde1;
+    --acento: #1b5fd0;
+    --acento-escuro: #144aa6;
+    --erro: #c0332b;
+    --erro-claro: #fdeceb;
+    --fonte: "Figtree", "Segoe UI", Helvetica, Arial, sans-serif;
+    --raio: 8px;
+    --sombra-alta: 0 12px 28px rgba(0, 0, 0, .12), 0 2px 4px rgba(0, 0, 0, .08);
   }
   * { box-sizing: border-box; }
-  body { margin: 0; min-height: 100vh; min-height: 100dvh; background: var(--papel); color: var(--tinta); font: 17px/1.55 var(--texto); -webkit-font-smoothing: antialiased; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 32px 20px; gap: 24px; }
+  body { margin: 0; min-height: 100vh; min-height: 100dvh; background: var(--papel); color: var(--tinta); font: 16px/1.5 var(--fonte); -webkit-font-smoothing: antialiased; display: flex; flex-direction: column; }
   button, input { font: inherit; color: inherit; }
-  :focus-visible { outline: 3px solid var(--sol); outline-offset: 2px; border-radius: 6px; }
-  h1 { font-family: var(--titulo); line-height: 1.1; margin: 0; letter-spacing: -0.02em; font-size: 30px; font-weight: 700; }
+  :focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; border-radius: 6px; }
+  h1 { margin: 0; font-size: 24px; font-weight: 600; line-height: 1.2; }
 
-  .marca { display: flex; align-items: center; gap: 8px; font: 800 20px var(--titulo); letter-spacing: -0.03em; color: var(--tinta); }
-  .marca-icone { width: 30px; height: 30px; border-radius: 9px; background: var(--verde); display: grid; place-items: center; }
-  .marca-icone span { width: 12px; height: 12px; border-radius: 3px; background: var(--sol); }
+  .topo { background: var(--branco); box-shadow: 0 1px 2px rgba(0, 0, 0, .1); }
+  .topo .por-dentro { max-width: 1120px; margin: 0 auto; padding: 12px 24px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+  .marca { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 19px; color: var(--tinta); text-decoration: none; }
+  .marca-icone { width: 32px; height: 32px; border-radius: 8px; background: var(--acento); display: grid; place-items: center; }
+  .marca-icone span { width: 12px; height: 12px; border-radius: 3px; background: var(--branco); }
+  .voltar { color: var(--suave); text-decoration: none; font-weight: 500; font-size: 15px; padding: 8px 12px; border-radius: var(--raio); transition: background-color .15s; }
+  .voltar:hover { background: var(--papel); color: var(--tinta); }
 
-  .cartao { width: 100%; max-width: 420px; background: var(--branco); border-radius: 24px; box-shadow: var(--sombra); padding: 36px 32px; }
+  main { flex: 1; display: grid; place-items: center; padding: 40px 16px; }
+  .cartao { width: 100%; max-width: 400px; background: var(--branco); border-radius: 12px; box-shadow: var(--sombra-alta); padding: 32px 28px 28px; }
   .cartao > p { margin: 8px 0 0; color: var(--suave); }
-  form { margin-top: 24px; display: grid; gap: 4px; }
-  label { font-weight: 700; margin-top: 12px; }
+  form { margin-top: 20px; display: grid; gap: 4px; }
+  label { font-weight: 500; font-size: 15px; margin-top: 12px; }
   .campo { position: relative; }
-  input[type=email], input[type=password], input[type=text] { width: 100%; border: 1.5px solid var(--linha); border-radius: var(--raio); padding: 14px 16px; background: var(--branco); }
-  input:focus { border-color: var(--tinta); }
-  input:focus-visible { outline: 3px solid var(--sol); outline-offset: 2px; }
-  .campo input { padding-right: 96px; }
-  .ver-senha { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); border: 0; background: var(--papel); border-radius: 999px; padding: 6px 14px; font-size: 14px; font-weight: 700; cursor: pointer; }
-  .ver-senha:hover { background: var(--linha); }
+  input[type=email], input[type=password], input[type=text] { width: 100%; border: 1px solid var(--linha); border-radius: var(--raio); padding: 12px 14px; background: var(--branco); font-size: 16px; transition: border-color .15s, box-shadow .15s; }
+  input:focus { outline: none; border-color: var(--acento); box-shadow: 0 0 0 2px #e8f0fc; }
+  .campo input { padding-right: 92px; }
+  .ver-senha { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); border: 0; background: transparent; border-radius: 6px; padding: 6px 12px; font-size: 14px; font-weight: 600; color: var(--acento); cursor: pointer; transition: background-color .15s; }
+  .ver-senha:hover { background: #e8f0fc; }
 
-  .faixa { border-radius: 12px; padding: 12px 16px; font-size: 15px; margin-top: 16px; background: var(--erro-claro); color: var(--erro); }
+  .faixa { border-radius: var(--raio); padding: 12px 14px; font-size: 15px; margin-top: 16px; background: var(--erro-claro); color: var(--erro); }
   .faixa:empty { display: none; }
+  .motivo { margin: 16px 0 0; padding: 12px 14px; border-radius: var(--raio); background: #e8f0fc; color: var(--acento-escuro); font-size: 15px; }
+  .motivo[hidden] { display: none; }
 
-  .botao { display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 999px; font-weight: 700; cursor: pointer; transition: transform .12s, background .15s; }
-  .botao:active { transform: translateY(1px); }
-  .botao.principal { background: var(--verde); color: var(--branco); box-shadow: 0 6px 18px -8px rgba(11, 110, 79, .7); }
-  .botao.principal:hover { background: var(--verde-escuro); }
-  .botao.grande { padding: 16px 32px; font-size: 19px; width: 100%; margin-top: 20px; }
+  .botao { display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: var(--raio); font-weight: 600; cursor: pointer; transition: background-color .15s, transform .1s; }
+  .botao:active { transform: scale(.98); }
+  .botao.principal { background: var(--acento); color: var(--branco); }
+  .botao.principal:hover { background: var(--acento-escuro); }
+  .botao.grande { padding: 12px 24px; font-size: 17px; width: 100%; margin-top: 20px; min-height: 48px; }
   .botao:disabled { opacity: .6; cursor: not-allowed; transform: none; }
 
-  .nota { margin: 20px 0 0; text-align: center; font-size: 14px; color: var(--suave); }
+  .nota a { color: var(--acento); font-weight: 600; }
+  .nota { margin: 20px 0 0; padding-top: 16px; border-top: 1px solid var(--linha); text-align: center; font-size: 14px; color: var(--suave); }
 
   @media (max-width: 600px) {
-    body { font-size: 16px; padding: 24px 16px; justify-content: flex-start; padding-top: 48px; }
-    .cartao { padding: 28px 20px; border-radius: 20px; }
-    h1 { font-size: 26px; }
+    main { place-items: start center; padding-top: 32px; }
+    .cartao { padding: 24px 20px; }
   }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; transition: none !important; }
@@ -70,11 +75,18 @@
 </head>
 <body>
 
-<div class="marca"><span class="marca-icone" aria-hidden="true"><span></span></span>Vitrine Diária</div>
+<header class="topo">
+  <div class="por-dentro">
+    <a class="marca" href="/"><span class="marca-icone" aria-hidden="true"><span></span></span>Vitrine Diária</a>
+    <a class="voltar" href="/">Voltar para o início</a>
+  </div>
+</header>
 
-<main class="cartao">
+<main>
+<div class="cartao">
   <h1>Entrar no painel</h1>
   <p>Use o e-mail e a senha do seu acesso.</p>
+  <p class="motivo" id="motivo" hidden>Entre para continuar de onde você parou.</p>
   <form id="formLogin" novalidate>
     <label for="email">E-mail</label>
     <input type="email" id="email" name="email" autocomplete="username" inputmode="email" required autofocus>
@@ -86,15 +98,28 @@
     <div class="faixa" id="erro" role="alert"></div>
     <button class="botao principal grande" type="submit" id="entrar">Entrar</button>
   </form>
-  <p class="nota">O acesso é criado pelo administrador do painel.</p>
+  <p class="nota" id="nota">O acesso é criado pelo administrador do painel.</p>
+</div>
 </main>
 
 <script>
 const $ = (s) => document.querySelector(s);
 
+// Depois de entrar, volta para onde a pessoa clicou (só caminhos deste site).
+const pedido = new URLSearchParams(location.search).get("proximo") || "/";
+const PROXIMO = pedido.startsWith("/") && !pedido.startsWith("//") && !pedido.startsWith("/\\") ? pedido : "/";
+if (PROXIMO !== "/") $("#motivo").hidden = false;
+
+// Quem ainda não é cliente: oferece o WhatsApp no lugar do aviso genérico.
+fetch("/api/contato").then((r) => r.ok ? r.json() : null).then((c) => {
+  if (!c || !c.whatsapp) return;
+  const msg = "Olá! Quero usar a Vitrine Diária na minha loja. Podemos combinar a semana grátis?";
+  $("#nota").innerHTML = `Ainda não tem acesso? <a href="https://wa.me/${c.whatsapp}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">Chame no WhatsApp</a> e teste uma semana grátis.`;
+}).catch(() => {});
+
 // Já está dentro? Vai direto para o painel.
 fetch("/api/sessao").then((r) => r.ok ? r.json() : null).then((s) => {
-  if (s && s.email) location.href = "/";
+  if (s && s.email) location.href = PROXIMO;
 }).catch(() => {});
 
 $("#verSenha").addEventListener("click", () => {
@@ -129,7 +154,7 @@ $("#formLogin").addEventListener("submit", async (e) => {
       body: JSON.stringify({ email, senha }),
     });
     const dados = await r.json().catch(() => ({}));
-    if (r.ok && !dados.erro) { location.href = "/"; return; }
+    if (r.ok && !dados.erro) { location.href = PROXIMO; return; }
     mostrarErro(dados.erro || (r.status === 401 ? "E-mail ou senha incorretos."
       : r.status === 429 ? "Muitas tentativas. Espere um pouco e tente de novo."
       : "Não foi possível entrar agora. Tente de novo em alguns minutos."));

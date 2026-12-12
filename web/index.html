@@ -6,105 +6,117 @@
 <title>Vitrine Diária: posts automáticos no Facebook</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-  /* Paleta: tinta + papel frio, verde de ação, amarelo-sol só para marcar dias. */
+  /* Paleta: cinza-azulado de rede social, azul próprio da Vitrine (não o azul oficial do Facebook).
+     --verde* é o acento de ação (nome mantido no código); --ok é o verde de "publicado". */
   :root {
-    --tinta: #1c2033;
-    --suave: #5e6478;
-    --papel: #f1f3f6;
+    --tinta: #1c1e21;
+    --suave: #606770;
+    --papel: #f0f2f5;
     --branco: #ffffff;
-    --linha: #dde1e8;
-    --verde: #0b6e4f;
-    --verde-escuro: #08583f;
-    --verde-claro: #e3f2ec;
-    --sol: #ffc93c;
-    --sol-claro: #fff4d1;
-    --erro: #b3261e;
-    --erro-claro: #fdecea;
+    --linha: #dadde1;
+    --verde: #1b5fd0;
+    --verde-escuro: #144aa6;
+    --verde-claro: #e8f0fc;
+    --ok: #2b7a4b;
+    --ok-claro: #e6f4ec;
+    --sol: #1b5fd0;
+    --sol-claro: #e8f0fc;
+    --cinza-botao: #e4e6eb;
+    --erro: #c0332b;
+    --erro-claro: #fdeceb;
     --face: #1877f2;
     --face-escuro: #0f62cf;
-    --titulo: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
-    --texto: "Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif;
-    --raio: 14px;
-    --sombra: 0 1px 2px rgba(28, 32, 51, .06), 0 8px 24px -12px rgba(28, 32, 51, .18);
+    --titulo: "Figtree", "Segoe UI", Helvetica, Arial, sans-serif;
+    --texto: "Figtree", "Segoe UI", Helvetica, Arial, sans-serif;
+    --raio: 8px;
+    --sombra: 0 1px 2px rgba(0, 0, 0, .1);
+    --sombra-alta: 0 12px 28px rgba(0, 0, 0, .12), 0 2px 4px rgba(0, 0, 0, .08);
   }
   * { box-sizing: border-box; }
   html { scroll-behavior: smooth; scroll-padding-top: 84px; }
-  body { margin: 0; background: var(--papel); color: var(--tinta); font: 17px/1.55 var(--texto); -webkit-font-smoothing: antialiased; }
+  body { margin: 0; background: var(--papel); color: var(--tinta); font: 16px/1.5 var(--texto); -webkit-font-smoothing: antialiased; }
   img, video { display: block; max-width: 100%; }
   button, input, textarea { font: inherit; color: inherit; }
-  :focus-visible { outline: 3px solid var(--sol); outline-offset: 2px; border-radius: 6px; }
-  h1, h2, h3 { font-family: var(--titulo); line-height: 1.1; margin: 0; letter-spacing: -0.02em; }
+  :focus-visible { outline: 2px solid var(--verde); outline-offset: 2px; border-radius: 6px; }
+  h1, h2, h3 { font-family: var(--titulo); line-height: 1.15; margin: 0; letter-spacing: -0.01em; }
+  .acoes [hidden] { display: none !important; }
   .oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
   /* ---------- Topo ---------- */
-  .topo { position: sticky; top: 0; z-index: 20; background: rgba(241, 243, 246, .88); backdrop-filter: blur(10px); border-bottom: 1px solid transparent; transition: border-color .2s; }
-  .topo.rolou { border-bottom-color: var(--linha); }
-  .topo .por-dentro { max-width: 1140px; margin: 0 auto; padding: 16px 24px; display: flex; align-items: center; gap: 24px; }
-  .marca { display: flex; align-items: center; gap: 8px; font: 800 20px var(--titulo); letter-spacing: -0.03em; text-decoration: none; color: var(--tinta); }
-  .marca-icone { width: 30px; height: 30px; border-radius: 9px; background: var(--verde); display: grid; place-items: center; }
-  .marca-icone span { width: 12px; height: 12px; border-radius: 3px; background: var(--sol); }
+  .topo { position: sticky; top: 0; z-index: 20; background: var(--branco); box-shadow: var(--sombra); }
+  .topo.rolou { box-shadow: 0 2px 4px rgba(0, 0, 0, .08); }
+  .topo .por-dentro { max-width: 1140px; margin: 0 auto; padding: 10px 24px; display: flex; align-items: center; gap: 24px; min-height: 60px; }
+  .marca { display: flex; align-items: center; gap: 8px; font: 600 20px var(--titulo); letter-spacing: -0.01em; text-decoration: none; color: var(--tinta); }
+  .marca-icone { width: 32px; height: 32px; border-radius: 8px; background: var(--verde); display: grid; place-items: center; }
+  .marca-icone span { width: 12px; height: 12px; border-radius: 3px; background: var(--branco); }
   .menu { display: flex; gap: 4px; margin-left: auto; }
-  .menu a { text-decoration: none; color: var(--suave); padding: 8px 16px; border-radius: 999px; font-weight: 700; font-size: 15px; }
-  .menu a:hover { color: var(--tinta); background: var(--branco); }
-  .menu a.ativo { color: var(--tinta); background: var(--branco); box-shadow: var(--sombra); }
+  .menu a { text-decoration: none; color: var(--suave); padding: 8px 16px; border-radius: 10px; font-weight: 600; font-size: 15px; }
+  .menu a:hover { color: var(--tinta); background: var(--papel); }
+  .menu a.ativo { color: var(--verde); background: var(--verde-claro); }
 
   main { max-width: 1140px; margin: 0 auto; padding: 0 24px 80px; }
   section { padding-top: 56px; }
   .cabeca-secao { display: flex; align-items: end; justify-content: space-between; gap: 16px; margin-bottom: 20px; flex-wrap: wrap; }
-  .cabeca-secao h2 { font-size: clamp(26px, 3.2vw, 34px); font-weight: 700; }
+  .cabeca-secao h2 { font-size: clamp(24px, 2.6vw, 30px); font-weight: 600; }
   .cabeca-secao p { margin: 8px 0 0; color: var(--suave); max-width: 60ch; }
 
   /* ---------- Botões ---------- */
-  .botao { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 0; border-radius: 999px; padding: 16px 24px; font-weight: 700; font-size: 17px; cursor: pointer; text-decoration: none; transition: transform .12s, background .15s, box-shadow .15s; }
-  .botao:active { transform: translateY(1px); }
-  .botao.principal { background: var(--verde); color: var(--branco); box-shadow: 0 6px 18px -8px rgba(11, 110, 79, .7); }
+  .botao { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 0; border-radius: var(--raio); min-height: 44px; padding: 10px 20px; font-weight: 600; font-size: 16px; cursor: pointer; text-decoration: none; transition: transform .1s, background-color .15s, box-shadow .15s; }
+  .botao:active { transform: scale(.98); }
+  .botao.principal { background: var(--verde); color: var(--branco); }
   .botao.principal:hover { background: var(--verde-escuro); }
-  .botao.contorno { background: var(--branco); color: var(--tinta); box-shadow: inset 0 0 0 2px var(--tinta); }
-  .botao.contorno:hover { background: var(--tinta); color: var(--branco); }
-  .botao.leve { background: var(--branco); color: var(--tinta); box-shadow: inset 0 0 0 1.5px var(--linha); padding: 8px 16px; font-size: 15px; }
-  .botao.leve:hover { box-shadow: inset 0 0 0 1.5px var(--tinta); }
-  .botao.grande { padding: 16px 32px; font-size: 19px; width: 100%; }
+  .botao.contorno { background: var(--cinza-botao); color: var(--tinta); }
+  .botao.contorno:hover { background: #d8dadf; }
+  .botao.leve { background: var(--cinza-botao); color: var(--tinta); padding: 8px 16px; font-size: 15px; min-height: 40px; }
+  .botao.leve:hover { background: #d8dadf; }
+  .botao.grande { padding: 12px 28px; font-size: 17px; width: 100%; min-height: 52px; }
   .botao:disabled { opacity: .5; cursor: not-allowed; transform: none; }
   .botao svg { width: 20px; height: 20px; flex: none; }
 
   /* ---------- Início ---------- */
-  .inicio { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 56px; align-items: center; padding-top: 48px; }
-  .inicio h1 { font-size: clamp(36px, 4.6vw, 56px); font-weight: 800; letter-spacing: -0.035em; }
-  .inicio .apoio { font-size: 19px; color: var(--suave); margin: 16px 0 32px; max-width: 34ch; }
+  .inicio { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); gap: 48px; align-items: center; padding-top: 40px; }
+  .inicio h1 { font-size: clamp(26px, 2.6vw, 32px); font-weight: 600; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+  .numeros { margin: 20px 0 24px; display: grid; gap: 12px; }
+  .numeros div { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding-bottom: 12px; border-bottom: 1px solid var(--linha); }
+  .numeros dt { color: var(--suave); font-size: 15px; }
+  .numeros dd { margin: 0; font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+  #numProximo { font-size: 17px; }
+  .inicio .apoio { font-size: 18px; color: var(--suave); margin: 16px 0 32px; max-width: 34ch; }
   .inicio .acoes { display: flex; gap: 12px; flex-wrap: wrap; }
 
   /* A semana: o elemento marcante. Uma vitrine de 7 dias. */
-  .semana { background: var(--branco); border-radius: 24px; padding: 28px; box-shadow: var(--sombra); }
+  .semana { background: var(--branco); border-radius: 12px; padding: 28px; box-shadow: var(--sombra); }
   .semana-topo { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 16px; gap: 12px; }
-  .semana-topo h3 { font-size: 22px; font-weight: 700; }
+  .semana-topo h3 { font-size: 22px; font-weight: 600; }
   .semana-topo span { color: var(--suave); font-size: 14px; }
   .dias { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; }
   .dia { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
   .dia-nome { font-size: 13px; color: var(--suave); text-align: center; }
-  .dia-nome strong { display: block; font: 700 20px var(--titulo); color: var(--tinta); }
-  .dia.hoje .dia-nome strong { background: var(--sol); border-radius: 8px; }
+  .dia-nome strong { display: block; font: 600 20px var(--titulo); color: var(--tinta); }
+  .dia.hoje .dia-nome strong { background: var(--verde-claro); color: var(--verde); border-radius: 8px; }
   .vaga { aspect-ratio: 3 / 4; border-radius: 10px; border: 2px dashed var(--linha); display: grid; place-items: center; font-size: 12px; color: #9aa0b2; overflow: hidden; position: relative; }
   .vaga.cheia { border: 0; background: var(--papel); }
   .vaga img, .vaga video { width: 100%; height: 100%; object-fit: cover; }
-  .vaga .hora { position: absolute; left: 5px; bottom: 5px; background: rgba(28, 32, 51, .82); color: #fff; font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 6px; }
-  .vaga.publicado .hora { background: var(--verde); }
+  .vaga .hora { position: absolute; left: 5px; bottom: 5px; background: rgba(28, 32, 51, .82); color: #fff; font-size: 11px; font-weight: 600; padding: 1px 8px; border-radius: 6px; }
+  .vaga.publicado .hora { background: var(--ok); }
   .vaga .hora { white-space: nowrap; }
-  .vaga .mais-dia { position: absolute; right: 5px; top: 5px; background: rgba(28, 32, 51, .82); color: #fff; font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 6px; }
-  .vaga.chegou { animation: chegar .5s cubic-bezier(.2, .9, .3, 1.3) both; }
-  @keyframes chegar { from { transform: translateY(-14px) scale(.9); opacity: 0; } }
+  .vaga .mais-dia { position: absolute; right: 5px; top: 5px; background: rgba(28, 32, 51, .82); color: #fff; font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 6px; }
+  .dia.dupla .vaga { aspect-ratio: 1; }
+  .vaga.chegou { animation: chegar .35s cubic-bezier(.2, .8, .2, 1) both; }
+  @keyframes chegar { from { transform: translateY(-6px); opacity: 0; } }
   .semana-rodape { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--linha); display: flex; gap: 12px; align-items: center; color: var(--suave); font-size: 15px; }
   .semana-rodape .ponto { width: 10px; height: 10px; border-radius: 50%; background: var(--sol); flex: none; }
 
   /* ---------- Configurar ---------- */
-  .painel { background: var(--branco); border-radius: 22px; box-shadow: var(--sombra); overflow: hidden; }
+  .painel { background: var(--branco); border-radius: 12px; box-shadow: var(--sombra); overflow: hidden; }
   .passo { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 20px; padding: 28px 32px; border-bottom: 1px solid var(--linha); }
-  .passo-num { width: 44px; height: 44px; border-radius: 50%; background: var(--papel); display: grid; place-items: center; font: 800 20px var(--titulo); transition: background .25s, color .25s; }
+  .passo-num { width: 44px; height: 44px; border-radius: 50%; background: var(--papel); display: grid; place-items: center; font: 600 20px var(--titulo); transition: background .25s, color .25s; }
   .passo.feito .passo-num { background: var(--verde); color: var(--branco); }
   .passo h3 { font-size: 22px; font-weight: 600; }
   .passo .dica { color: var(--suave); margin: 4px 0 16px; max-width: 62ch; }
-  .estado { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; font-size: 15px; color: var(--verde); margin-top: 12px; }
+  .estado { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; font-size: 15px; color: var(--ok); margin-top: 12px; }
   .estado.erro { color: var(--erro); }
   .estado:empty { display: none; }
 
@@ -120,9 +132,9 @@
   .enviadas[hidden] { display: none; }
   .enviadas-fila { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
   .enviadas-fila img, .enviadas-fila video { width: 64px; height: 64px; object-fit: cover; border-radius: 10px; flex: none; background: var(--papel); }
-  .enviadas-fila .mais { width: 64px; height: 64px; border-radius: 10px; flex: none; background: var(--papel); display: grid; place-items: center; font-weight: 700; color: var(--suave); }
+  .enviadas-fila .mais { width: 64px; height: 64px; border-radius: 10px; flex: none; background: var(--papel); display: grid; place-items: center; font-weight: 600; color: var(--suave); }
   .enviadas-dica { font-size: 14px; color: var(--suave); margin-top: 8px; }
-  .enviadas-dica a { color: var(--verde); font-weight: 700; }
+  .enviadas-dica a { color: var(--verde); font-weight: 600; }
   .botao.perigo { background: var(--branco); color: var(--erro); box-shadow: inset 0 0 0 1.5px #f0c9c6; }
   .botao.perigo:hover { box-shadow: inset 0 0 0 1.5px var(--erro); }
   .selecao { margin-top: 16px; padding: 16px; border-radius: var(--raio); background: var(--papel); }
@@ -145,12 +157,19 @@
   .linha-acoes { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 12px; }
 
   .horarios { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-  .chip { border: 0; background: var(--papel); border-radius: 999px; padding: 12px 20px; font-weight: 700; cursor: pointer; box-shadow: inset 0 0 0 2px transparent; transition: background .15s, box-shadow .15s; }
+  .chip { border: 0; background: var(--papel); border-radius: 12px; padding: 12px 20px; font-weight: 600; cursor: pointer; box-shadow: inset 0 0 0 2px transparent; transition: background .15s, box-shadow .15s; }
   .chip small { display: block; font-weight: 400; font-size: 12px; color: var(--suave); }
   .chip:hover { box-shadow: inset 0 0 0 2px var(--linha); }
-  .chip[aria-pressed="true"] { background: var(--tinta); color: var(--branco); }
-  .chip[aria-pressed="true"] small { color: #c9cde0; }
+  .chip[aria-pressed="true"] { background: var(--verde-claro); color: var(--verde-escuro); box-shadow: inset 0 0 0 2px var(--verde); }
+  .chip[aria-pressed="true"] small { color: var(--verde-escuro); }
   .outro-horario { display: flex; align-items: center; gap: 8px; color: var(--suave); }
+  .outro-horario { flex-wrap: wrap; }
+  .outro-horario label { white-space: nowrap; }
+  .outro-horario input { min-height: 44px; }
+  .chip .tirar-h { display: inline-grid; place-items: center; width: 18px; height: 18px; margin-left: 6px; vertical-align: -3px; }
+  .chip .tirar-h svg { width: 14px; height: 14px; }
+  .resumo-horarios { margin-top: 12px; font-size: 14px; color: var(--suave); }
+  .resumo-horarios strong { color: var(--tinta); }
   input[type=time], input[type=datetime-local] { border: 1.5px solid var(--linha); border-radius: 12px; padding: 8px 12px; background: var(--branco); }
 
   .final { padding: 28px 32px; background: var(--sol-claro); }
@@ -158,19 +177,19 @@
   .progresso { margin-top: 16px; display: none; }
   .progresso .barra { height: 10px; background: var(--branco); border-radius: 5px; overflow: hidden; }
   .progresso .barra div { height: 100%; width: 0; background: var(--verde); transition: width .4s; }
-  .progresso .agora { margin-top: 8px; font-weight: 700; }
+  .progresso .agora { margin-top: 8px; font-weight: 600; }
   .resultado { list-style: none; padding: 0; margin: 12px 0 0; font-size: 15px; max-height: 200px; overflow: auto; }
   .resultado li { padding: 8px 0; border-top: 1px solid rgba(28, 32, 51, .08); }
   .resultado li.erro { color: var(--erro); }
 
   /* ---------- Agenda: calendário do mês (mesmo desenho da semana do início) ---------- */
-  .calendario { background: var(--branco); border-radius: 24px; padding: 28px; box-shadow: var(--sombra); }
+  .calendario { background: var(--branco); border-radius: 12px; padding: 28px; box-shadow: var(--sombra); }
   .cal-topo { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; }
-  .cal-topo h3 { font-size: 24px; font-weight: 700; min-width: 0; }
+  .cal-topo h3 { font-size: 24px; font-weight: 600; min-width: 0; }
   .cal-topo h3::first-letter { text-transform: uppercase; }
   .cal-topo .resumo-mes { color: var(--suave); font-size: 15px; }
   .cal-nav { display: flex; gap: 8px; margin-left: auto; }
-  .cal-nav button { border: 0; background: var(--papel); height: 40px; min-width: 40px; padding: 0 14px; border-radius: 999px; font-weight: 700; cursor: pointer; transition: background .15s; }
+  .cal-nav button { border: 0; background: var(--papel); height: 40px; min-width: 40px; padding: 0 14px; border-radius: 10px; font-weight: 600; cursor: pointer; transition: background .15s; }
   .cal-nav button:hover { background: var(--linha); }
   .cal-nav button:disabled { opacity: .4; cursor: default; }
   .cal-nav svg { width: 18px; height: 18px; display: block; }
@@ -178,49 +197,50 @@
   .cal-semana { text-align: center; font-size: 13px; color: var(--suave); padding-bottom: 4px; }
   .cal-dia { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 4px; border-radius: 12px; }
   .cal-dia.fora { opacity: .35; }
-  .cal-num { font: 700 18px var(--titulo); text-align: center; line-height: 28px; border-radius: 8px; }
-  .cal-dia.hoje .cal-num { background: var(--sol); }
+  .cal-num { font: 600 18px var(--titulo); text-align: center; line-height: 28px; border-radius: 8px; }
+  .cal-dia.hoje .cal-num { background: var(--verde-claro); color: var(--verde); }
   .cal-dia.passado .cal-num { color: var(--suave); }
-  .cal-vaga { aspect-ratio: 4 / 3; border-radius: 10px; position: relative; overflow: hidden; display: grid; place-items: center; font-size: 12px; color: #9aa0b2; }
-  .cal-vaga.livre { border: 2px dashed var(--linha); }
-  .cal-vaga.vazia { background: var(--papel); opacity: .6; }
+  .cal-vaga { aspect-ratio: 3 / 2; border-radius: 10px; position: relative; overflow: hidden; display: grid; place-items: center; font-size: 12px; color: #9aa0b2; }
+  .cal-vaga.livre { border: 1px dashed var(--linha); color: transparent; }
+  .cal-vaga.vazia { background: transparent; }
   .cal-vaga.cheia { border: 0; padding: 0; background: var(--papel); cursor: pointer; width: 100%; }
   .cal-vaga.cheia:hover img, .cal-vaga.cheia:hover video { transform: scale(1.04); }
   .cal-vaga img, .cal-vaga video { width: 100%; height: 100%; object-fit: cover; transition: transform .2s; }
-  .cal-vaga .hora { position: absolute; left: 5px; bottom: 5px; background: rgba(28, 32, 51, .82); color: #fff; font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 6px; }
-  .cal-vaga.publicado .hora { background: var(--verde); }
-  .cal-vaga .mais { position: absolute; right: 5px; top: 5px; background: var(--branco); color: var(--tinta); font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 6px; }
+  .cal-vaga .hora { position: absolute; left: 5px; bottom: 5px; background: rgba(28, 32, 51, .82); color: #fff; font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 6px; }
+  .cal-vaga.publicado .hora { background: var(--ok); }
+  .cal-vaga .mais { position: absolute; right: 5px; top: 5px; background: var(--branco); color: var(--tinta); font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 6px; }
   .cal-legenda { display: flex; gap: 20px; flex-wrap: wrap; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--linha); font-size: 14px; color: var(--suave); }
   .cal-legenda span { display: inline-flex; align-items: center; gap: 8px; }
   .cal-legenda i { width: 12px; height: 12px; border-radius: 4px; }
   .cal-legenda .l-agendado { background: var(--tinta); }
-  .cal-legenda .l-publicado { background: var(--verde); }
+  .cal-legenda .l-publicado { background: var(--ok); }
   .cal-legenda .l-hoje { background: var(--sol); }
   .cal-legenda .l-livre { border: 2px dashed #c3c9d6; }
   .cal-dica { margin: 12px 0 0; font-size: 14px; color: var(--suave); }
 
-  .selo { font-size: 13px; font-weight: 700; padding: 4px 12px; border-radius: 999px; white-space: nowrap; }
-  .selo.agendado { background: var(--sol-claro); color: #7a5600; }
-  .selo.publicado { background: var(--verde-claro); color: var(--verde); }
+  .item .quando { display: block; margin-top: 4px; font-size: 13px; font-weight: 600; color: var(--tinta); font-variant-numeric: tabular-nums; }
+  .selo { font-size: 13px; font-weight: 600; padding: 4px 12px; border-radius: 999px; white-space: nowrap; }
+  .selo.agendado { background: var(--verde-claro); color: var(--verde-escuro); }
+  .selo.publicado { background: var(--ok-claro); color: var(--ok); }
   .selo.nova { background: var(--papel); color: var(--suave); }
   .selo.publicando { background: var(--erro-claro); color: var(--erro); }
 
   .vazio { background: var(--branco); border-radius: var(--raio); padding: 36px 24px; text-align: center; color: var(--suave); }
-  .vazio strong { display: block; color: var(--tinta); font: 700 20px var(--titulo); margin-bottom: 8px; }
+  .vazio strong { display: block; color: var(--tinta); font: 600 20px var(--titulo); margin-bottom: 8px; }
   .vazio .botao { margin-top: 16px; }
 
   /* ---------- Mídias ---------- */
   .abas { display: flex; gap: 8px; flex-wrap: wrap; }
-  .aba { border: 0; background: transparent; padding: 8px 16px; border-radius: 999px; font-weight: 700; color: var(--suave); cursor: pointer; font-size: 15px; }
+  .aba { border: 0; background: transparent; padding: 8px 16px; border-radius: 10px; font-weight: 600; color: var(--suave); cursor: pointer; font-size: 15px; }
   .aba:hover { color: var(--tinta); }
-  .aba[aria-pressed="true"] { background: var(--tinta); color: var(--branco); }
+  .aba[aria-pressed="true"] { background: var(--verde-claro); color: var(--verde); }
   .aba .conta { opacity: .65; font-weight: 400; margin-left: 4px; }
   .grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 16px; }
-  .item { border: 0; padding: 0; background: var(--branco); border-radius: var(--raio); overflow: hidden; cursor: pointer; text-align: left; transition: box-shadow .15s; }
-  .item:hover { box-shadow: var(--sombra); }
+  .item { border: 0; padding: 0; background: var(--branco); border-radius: 12px; box-shadow: var(--sombra); overflow: hidden; cursor: pointer; text-align: left; display: flex; flex-direction: column; justify-content: flex-start; transition: box-shadow .15s; }
+  .item:hover { box-shadow: var(--sombra-alta); }
   .item .foto { aspect-ratio: 1; position: relative; background: var(--papel); }
   .item .foto img, .item .foto video { width: 100%; height: 100%; object-fit: cover; }
-  .item .tipo-video { position: absolute; top: 8px; right: 8px; background: rgba(28, 32, 51, .8); color: #fff; border-radius: 999px; padding: 2px 8px; font-size: 12px; font-weight: 700; }
+  .item .tipo-video { position: absolute; top: 8px; right: 8px; background: rgba(28, 32, 51, .8); color: #fff; border-radius: 999px; padding: 2px 8px; font-size: 12px; font-weight: 600; }
   .item .rodape { padding: 8px 12px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
   .item .nome { font-size: 14px; color: var(--suave); width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
@@ -233,16 +253,16 @@
   .gaveta-topo h3 { font-size: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .fechar { border: 0; background: var(--papel); width: 40px; height: 40px; border-radius: 50%; cursor: pointer; font-size: 22px; line-height: 1; flex: none; }
   .gaveta-corpo { padding: 24px; overflow-y: auto; flex: 1; }
-  .gaveta-corpo .previa { border-radius: var(--raio); overflow: hidden; background: var(--tinta); margin-bottom: 16px; }
+  .gaveta-corpo .previa { border-radius: var(--raio); overflow: hidden; background: var(--papel); margin-bottom: 16px; }
   .gaveta-corpo .previa img, .gaveta-corpo .previa video { width: 100%; max-height: 240px; object-fit: contain; margin: 0 auto; }
-  .gaveta-corpo label { display: block; font-weight: 700; margin: 16px 0 8px; }
+  .gaveta-corpo label { display: block; font-weight: 600; margin: 16px 0 8px; }
   .gaveta-corpo .contador { text-align: right; font-size: 13px; color: var(--suave); margin-top: 4px; }
   .gaveta-rodape { padding: 16px 24px; border-top: 1px solid var(--linha); display: grid; gap: 8px; }
   .info-post { background: var(--papel); border-radius: var(--raio); padding: 16px; }
   .info-post p { margin: 8px 0 0; color: var(--suave); }
 
   /* ---------- Aviso flutuante ---------- */
-  .aviso { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, calc(100% + 40px)); visibility: hidden; background: var(--tinta); color: var(--branco); padding: 16px 24px; border-radius: 14px; font-weight: 700; z-index: 60; transition: transform .3s cubic-bezier(.2, .8, .2, 1); max-width: calc(100% - 32px); box-shadow: 0 12px 30px -10px rgba(28, 32, 51, .5); }
+  .aviso { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, calc(100% + 40px)); visibility: hidden; background: var(--tinta); color: var(--branco); padding: 16px 24px; border-radius: 14px; font-weight: 600; z-index: 60; transition: transform .3s cubic-bezier(.2, .8, .2, 1); max-width: calc(100% - 32px); box-shadow: 0 12px 30px -10px rgba(28, 32, 51, .5); }
   .aviso.visivel { transform: translate(-50%, 0); visibility: visible; }
   .aviso.erro { background: var(--erro); }
 
@@ -250,12 +270,12 @@
 
   /* ---------- Telas menores ---------- */
   /* ---------- Conectar Facebook ---------- */
-  .chip-pagina { display: inline-flex; align-items: center; gap: 8px; padding: 4px 14px 4px 4px; border-radius: 999px; background: var(--branco); box-shadow: var(--sombra); text-decoration: none; color: var(--tinta); font-weight: 700; font-size: 14px; max-width: 240px; }
+  .chip-pagina { display: inline-flex; align-items: center; gap: 8px; padding: 4px 14px 4px 4px; border-radius: 999px; background: var(--branco); box-shadow: var(--sombra); text-decoration: none; color: var(--tinta); font-weight: 600; font-size: 14px; max-width: 240px; }
   .chip-pagina img, .chip-pagina .sem-foto { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; background: var(--papel); flex: none; }
   .chip-pagina span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .chip-pagina .luz { width: 8px; height: 8px; border-radius: 50%; background: var(--verde); flex: none; }
+  .chip-pagina .luz { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); flex: none; }
   .chip-pagina.alerta .luz { background: var(--erro); }
-  .botao.face { background: var(--face); color: var(--branco); box-shadow: 0 6px 18px -8px rgba(24, 119, 242, .8); }
+  .botao.face { background: var(--face); color: var(--branco); }
   .botao.face:hover { background: var(--face-escuro); }
   .botao.face.pequeno { padding: 8px 16px; font-size: 14px; box-shadow: none; }
   .botao.face.pequeno { white-space: nowrap; }
@@ -267,16 +287,16 @@
   .topo .acao-topo .chip-pagina { max-width: min(240px, 100%); }
   .sessao-topo .botao.leve { padding: 6px 14px; font-size: 14px; }
 
-  .conexao { background: var(--branco); border-radius: 24px; box-shadow: var(--sombra); display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); overflow: hidden; }
+  .conexao { background: var(--branco); border-radius: 12px; box-shadow: var(--sombra); display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); overflow: hidden; }
   .conexao-texto { padding: 36px 40px; }
-  .conexao-texto h2 { font-size: clamp(26px, 3.2vw, 34px); font-weight: 700; margin-top: 20px; }
+  .conexao-texto h2 { font-size: clamp(26px, 3.2vw, 34px); font-weight: 600; margin-top: 20px; }
   .conexao-texto > p { color: var(--suave); margin: 8px 0 0; max-width: 52ch; }
   .etapas { display: flex; gap: 8px; align-items: center; list-style: none; margin: 0; padding: 0; font-size: 14px; color: var(--suave); flex-wrap: wrap; }
   .etapas li { display: flex; align-items: center; gap: 8px; }
   .etapas li + li::before { content: ""; width: 24px; height: 2px; background: var(--linha); border-radius: 1px; }
   .etapas b { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--papel); font-size: 12px; color: var(--suave); }
-  .etapas li.atual { color: var(--tinta); font-weight: 700; }
-  .etapas li.atual b { background: var(--tinta); color: var(--branco); }
+  .etapas li.atual { color: var(--tinta); font-weight: 600; }
+  .etapas li.atual b { background: var(--verde); color: var(--branco); }
   .etapas li.feita b { background: var(--verde); color: var(--branco); }
   .beneficios { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 24px; margin: 28px 0 0; padding: 0; list-style: none; }
   .beneficios li { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 12px; align-items: start; }
@@ -291,14 +311,14 @@
   .confianca li { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 8px; align-items: start; }
   .confianca svg { width: 20px; height: 20px; color: var(--verde); margin-top: 2px; }
   .ajuda-conexao { margin-top: 24px; border-top: 1px solid var(--linha); padding-top: 16px; }
-  .ajuda-conexao summary { cursor: pointer; font-weight: 700; color: var(--tinta); }
+  .ajuda-conexao summary { cursor: pointer; font-weight: 600; color: var(--tinta); }
   .ajuda-conexao ol { margin: 12px 0 0; padding-left: 20px; color: var(--suave); display: grid; gap: 8px; font-size: 15px; }
-  .ajuda-conexao a { color: var(--face-escuro); font-weight: 700; }
+  .ajuda-conexao a { color: var(--face-escuro); font-weight: 600; }
   .conexao.uma-coluna { grid-template-columns: minmax(0, 1fr); max-width: 760px; }
   .so-celular { display: none; }
   .faixa { border-radius: 12px; padding: 12px 16px; font-size: 15px; margin-top: 20px; }
   .faixa.erro { background: var(--erro-claro); color: var(--erro); }
-  .faixa.info { background: var(--sol-claro); color: #6b4c00; }
+  .faixa.info { background: var(--sol-claro); color: var(--verde-escuro); }
   .faixa:empty { display: none; }
 
   .paginas { display: grid; gap: 8px; margin-top: 20px; }
@@ -307,18 +327,21 @@
   .pagina-opcao img, .pagina-opcao .sem-foto { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; background: var(--papel); flex: none; }
   .pagina-opcao input { accent-color: var(--face); width: 20px; height: 20px; margin-left: auto; }
 
-  .conectada { display: flex; align-items: center; gap: 20px; padding: 28px 32px; background: var(--branco); border-radius: 24px; box-shadow: var(--sombra); flex-wrap: wrap; }
+  .conectada { display: flex; align-items: center; gap: 20px; padding: 28px 32px; background: var(--branco); border-radius: 12px; box-shadow: var(--sombra); flex-wrap: wrap; }
+  .sem-foto { display: inline-grid; place-items: center; background: var(--verde) !important; color: var(--branco); font-family: var(--titulo); font-weight: 600; }
+  .chip-pagina .sem-foto { font-size: 14px; }
+  .conectada .sem-foto { font-size: 32px; }
   .conectada .foto-pagina { width: 72px; height: 72px; border-radius: 50%; object-fit: cover; background: var(--papel); flex: none; }
   .conectada-texto { flex: 1 1 260px; min-width: 0; }
-  .conectada-texto h2 { font-size: 24px; font-weight: 700; }
-  .conectada-texto .nome-pagina { font: 700 20px var(--titulo); margin-top: 4px; overflow: hidden; text-overflow: ellipsis; }
-  .conectada-texto .situacao { display: inline-flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 14px; font-weight: 700; color: var(--verde); }
+  .conectada-texto h2 { font-size: 24px; font-weight: 600; }
+  .conectada-texto .nome-pagina { font: 600 20px var(--titulo); margin-top: 4px; overflow: hidden; text-overflow: ellipsis; }
+  .conectada-texto .situacao { display: inline-flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 14px; font-weight: 600; color: var(--ok); }
   .conectada-texto .situacao::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
   .conectada.alerta .situacao { color: var(--erro); }
   .conectada-acoes { display: flex; gap: 8px; flex-wrap: wrap; }
   .botao.perigo-leve { background: var(--branco); color: var(--erro); box-shadow: inset 0 0 0 1.5px var(--linha); padding: 10px 18px; font-size: 15px; }
   .botao.perigo-leve:hover { box-shadow: inset 0 0 0 1.5px var(--erro); }
-  .final .bloqueio { margin: 12px 0 0; text-align: center; font-size: 15px; color: #6b4c00; font-weight: 700; }
+  .final .bloqueio { margin: 12px 0 0; text-align: center; font-size: 15px; color: var(--verde-escuro); font-weight: 600; }
   .final .bloqueio a { color: var(--face-escuro); }
 
   @media (max-width: 920px) {
@@ -330,11 +353,40 @@
     .inicio { grid-template-columns: 1fr; gap: 32px; padding-top: 28px; }
     .menu { display: none; }
   }
+  /* ---------- Demonstração ---------- */
+  .demo-faixa { background: var(--verde-claro); color: var(--verde-escuro); font-size: 15px; }
+  .demo-faixa .por-dentro { max-width: 1140px; margin: 0 auto; padding: 8px 24px; display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; }
+  .demo-faixa .texto { margin-right: auto; }
+  .demo-faixa .botao { min-height: 36px; padding: 6px 14px; font-size: 14px; }
+  .demo-faixa .botao.leve { background: var(--branco); }
+  .tour { position: fixed; inset: 0; z-index: 80; }
+  .tour[hidden] { display: none !important; }
+  .tour.centro { background: rgba(28, 30, 33, .62); display: grid; place-items: center; padding: 16px; }
+  .tour-foco { position: fixed; border-radius: 12px; box-shadow: 0 0 0 200vmax rgba(28, 30, 33, .62); pointer-events: none; }
+  .tour.centro .tour-foco { display: none; }
+  .tour-cartao { position: fixed; width: min(380px, calc(100vw - 32px)); background: var(--branco); border-radius: 12px; box-shadow: var(--sombra-alta); padding: 20px; animation: tourEntra .25s cubic-bezier(.2, .8, .2, 1); }
+  .tour.centro .tour-cartao { position: static; width: min(440px, 100%); padding: 28px; }
+  @keyframes tourEntra { from { opacity: 0; transform: translateY(4px); } }
+  .tour-conta { margin: 0 0 4px; font-size: 13px; color: var(--suave); font-variant-numeric: tabular-nums; }
+  .tour-cartao h3 { font-size: 19px; margin-bottom: 6px; }
+  .tour.centro .tour-cartao h3 { font-size: 24px; }
+  .tour-cartao p { margin: 0; color: var(--suave); }
+  .tour-acoes { display: flex; gap: 8px; margin-top: 20px; align-items: center; flex-wrap: wrap; }
+  .tour-acoes .pular { margin-right: auto; background: none; border: 0; padding: 8px 4px; color: var(--suave); font-weight: 600; cursor: pointer; border-radius: 6px; }
+  .tour-acoes .pular:hover { color: var(--tinta); }
+  .tour-acoes .botao { min-height: 40px; padding: 8px 18px; font-size: 15px; }
+  .tour-entrar { margin-top: 16px !important; font-size: 14px; }
+  .tour-entrar a { color: var(--verde); font-weight: 600; }
+
   @media (max-width: 600px) {
     body { font-size: 16px; }
+    .demo-faixa .por-dentro { padding: 8px 16px; }
+    .tour:not(.centro) .tour-cartao { left: 16px !important; right: 16px; top: auto !important; bottom: 16px; width: auto; }
     main { padding: 0 16px 64px; }
     .topo .por-dentro { padding: 12px 16px; gap: 12px; }
-    .semana { padding: 16px; border-radius: 18px; }
+    .semana { padding: 16px; border-radius: 12px; }
+    .semana-topo { flex-wrap: wrap; row-gap: 4px; }
+    .semana-topo h3 { font-size: 20px; white-space: nowrap; }
     .dias { gap: 4px; }
     .dia-nome { font-size: 11px; }
     .dia-nome strong { font-size: 16px; }
@@ -353,7 +405,7 @@
     #topoConexao .botao.face.pequeno { display: none; }
     .etapas { font-size: 13px; }
     .etapas li + li::before { width: 12px; }
-    .calendario { padding: 16px 12px; border-radius: 18px; }
+    .calendario { padding: 16px 12px; border-radius: 12px; }
     .cal-topo h3 { font-size: 20px; }
     .cal-nav { margin-left: 0; width: 100%; }
     .cal-nav .hoje-btn { margin-left: auto; }
@@ -393,11 +445,15 @@
   <!-- ============ Início ============ -->
   <section class="inicio" id="inicio">
     <div>
-      <h1>Sua página no Facebook com post novo todo dia</h1>
-      <p class="apoio">Envie suas fotos, conte sobre o seu negócio e escolha o horário. A legenda é escrita por inteligência artificial e o Facebook publica sozinho.</p>
-      <div class="acoes">
-        <a class="botao principal" href="#configurar" id="ctaInicio">Começar agora</a>
-        <a class="botao contorno" href="#agenda">Ver minha agenda</a>
+      <h1 id="tituloPainel">Seu painel</h1>
+      <dl class="numeros" aria-live="polite">
+        <div><dt>Próximo post</dt><dd id="numProximo">nenhum agendado</dd></div>
+        <div><dt>Agendados</dt><dd id="numAgendados">0</dd></div>
+        <div><dt>Esperando agendar</dt><dd id="numNovas">0</dd></div>
+      </dl>
+      <div class="acoes" id="acoesInicio">
+        <a class="botao principal" href="#configurar" id="ctaInicio">Enviar fotos</a>
+        <a class="botao contorno" href="#agenda" id="verAgenda">Ver agenda</a>
       </div>
     </div>
 
@@ -421,7 +477,7 @@
     <div class="cabeca-secao">
       <div>
         <h2>Configure em 3 passos</h2>
-        <p>Leva uns 2 minutos. Você pode voltar aqui quando quiser para mandar mais fotos ou trocar o horário.</p>
+        <p>Leva uns 2 minutos. Você pode voltar aqui quando quiser para mandar mais fotos ou trocar os horários.</p>
       </div>
     </div>
 
@@ -484,15 +540,15 @@
       <div class="passo" id="passo3">
         <div class="passo-num" aria-hidden="true">3</div>
         <div>
-          <h3>Horário dos posts</h3>
-          <p class="dica">Todo dia, nesse horário, sai 1 foto ou vídeo até acabar a pasta.</p>
-          <div class="horarios" id="horarios">
-            <button class="chip" type="button" data-h="08:00">08:00<small>manhã</small></button>
-            <button class="chip" type="button" data-h="12:00">12:00<small>almoço</small></button>
-            <button class="chip" type="button" data-h="18:00">18:00<small>fim do dia</small></button>
-            <button class="chip" type="button" data-h="20:00">20:00<small>noite</small></button>
-            <span class="outro-horario"><label for="horario">ou outro:</label><input type="time" id="horario" value="18:00"></span>
+          <h3>Horários dos posts</h3>
+          <p class="dica">Marque um ou mais horários (até 4). Em cada um, todo dia, sai 1 foto ou vídeo até acabar a pasta.</p>
+          <div class="horarios" id="horarios" role="group" aria-label="Horários dos posts"></div>
+          <div class="outro-horario" style="margin-top: 12px">
+            <label for="horario">Outro horário:</label>
+            <input type="time" id="horario" value="10:00">
+            <button class="botao leve" type="button" id="addHorario">Adicionar</button>
           </div>
+          <p class="resumo-horarios" id="resumoHorarios" aria-live="polite"></p>
         </div>
       </div>
 
@@ -556,7 +612,7 @@
   </section>
 </main>
 
-<footer>Vitrine Diária roda no seu computador. Suas fotos ficam na pasta de mídias do agente.</footer>
+<footer>Os posts saem pelo próprio Facebook na hora marcada, mesmo com este painel fechado.</footer>
 
 <!-- Gaveta de edição de um post -->
 <div class="fundo" id="fundo"></div>
@@ -573,12 +629,81 @@
 
 <script>
 const $ = (s) => document.querySelector(s);
+
+/* ---------- Demonstração (/demonstracao) ----------
+   Loja de exemplo só no navegador: nenhuma chamada chega às APIs reais e nada é enviado. */
+const DEMO = location.pathname === "/demonstracao";
+const DEMO_AVISO = "Isto é uma demonstração: nada é enviado de verdade. Para usar na sua loja, chame no WhatsApp.";
+const DEMO_RESUMO = "Ateliê Flor, loja de roupas femininas em Uberlândia. Peças leves e confortáveis, do P ao GG. Falamos de um jeito próximo e simples. Reservas pelo WhatsApp da loja.";
+const DEMO_PECAS = {
+  "vestido-linho-salvia.jpg": ["#8fae8b", "#efe4d6"], "blusa-tricot-areia.jpg": ["#c9b27e", "#eef1f4"],
+  "saia-midi-terracota.jpg": ["#d08a6c", "#f3ece3"], "vestido-floral-azul.jpg": ["#7f9cb8", "#f3ece3"],
+  "conjunto-rosa-cha.jpg": ["#d9a48f", "#eef1f4"], "macacao-preto.jpg": ["#3d3f45", "#efe4d6"],
+  "vestido-amarelo-sol.jpg": ["#e0b84f", "#eef1f4"], "camisa-listrada.jpg": ["#9aa7b8", "#f3ece3"],
+  "saia-jeans.jpg": ["#5d7ea6", "#efe4d6"], "blazer-off-white.jpg": ["#d9d2c3", "#e6e9ee"],
+  "vestido-verde-musgo.jpg": ["#6f8a5e", "#f3ece3"], "regata-coral.jpg": ["#e7826b", "#eef1f4"],
+  "kimono-estampado.jpg": ["#b88fa6", "#efe4d6"],
+};
+function fotoDemo(nome) {
+  const [cor, fundo] = DEMO_PECAS[nome] || ["#8fae8b", "#efe4d6"];
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 60"><rect width="60" height="60" fill="${fundo}"/>`
+    + `<path d="M30 8v-2a2.4 2.4 0 1 1 2.4-2.4" fill="none" stroke="#6b5b49" stroke-width="1.2" stroke-linecap="round"/>`
+    + `<path d="M30 8 18 15h24z" fill="none" stroke="#6b5b49" stroke-width="1.2" stroke-linejoin="round"/>`
+    + `<path d="M24 15h12l3 10-2 1.5 3 25H20l3-25-2-1.5z" fill="${cor}"/>`
+    + `<path d="M30 15l-1.5 36.5H20l3-25-2-1.5 3-10z" fill="rgba(255,255,255,.12)"/>`
+    + `<path d="M25 27h10" stroke="rgba(0,0,0,.18)" stroke-width="1.6"/></svg>`;
+  return "data:image/svg+xml," + encodeURIComponent(svg);
+}
+function midiasDemo() {
+  const agora = new Date();
+  const em = (dias, h, m = 0) => { const d = new Date(agora); d.setDate(d.getDate() + dias); d.setHours(h, m, 0, 0); return d; };
+  const texto = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}T${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+  const lista = [];
+  const pub = ["vestido-linho-salvia.jpg", "blusa-tricot-areia.jpg", "saia-midi-terracota.jpg", "vestido-floral-azul.jpg"];
+  [em(-2, 9), em(-2, 18), em(-1, 9), em(-1, 18)].forEach((d, i) => lista.push({ nome: pub[i], video: false, status: "publicado", post_id: "demo", data_agendada: texto(d) }));
+  const vagas = [];
+  for (let dia = 0; vagas.length < 6; dia++) for (const h of [9, 18]) { const d = em(dia, h); if (d - agora > 15 * 60 * 1000 && vagas.length < 6) vagas.push(d); }
+  ["conjunto-rosa-cha.jpg", "macacao-preto.jpg", "vestido-amarelo-sol.jpg", "camisa-listrada.jpg", "saia-jeans.jpg", "blazer-off-white.jpg"]
+    .forEach((nome, i) => lista.push({ nome, video: false, status: "agendado", post_id: "demo", data_agendada: texto(vagas[i]) }));
+  ["vestido-verde-musgo.jpg", "regata-coral.jpg", "kimono-estampado.jpg"].forEach((nome) => lista.push({ nome, video: false, status: "nova", post_id: null, data_agendada: null }));
+  return lista;
+}
+function legendaDemo(nome) {
+  const peca = nome.replace(/\.[a-z0-9]+$/i, "").replace(/-/g, " ");
+  return `Novidade no Ateliê Flor: ${peca}, leve e confortável para o dia a dia. Tem do P ao GG. Quer reservar o seu? Chama a gente no WhatsApp da loja.`;
+}
+if (DEMO) {
+  const fetchReal = window.fetch.bind(window);
+  const midiasDaDemo = midiasDemo();
+  const resposta = (dados, status = 200) => new Response(JSON.stringify(dados), { status, headers: { "Content-Type": "application/json" } });
+  window.fetch = async (url, opcoes = {}) => {
+    const u = new URL(url, location.origin);
+    if (u.origin === location.origin && u.pathname === "/api/contato") return fetchReal(url, opcoes);
+    const metodo = (opcoes.method || "GET").toUpperCase();
+    if (metodo === "GET" && u.pathname === "/api/sessao") return resposta({ login_obrigatorio: false, demo: true });
+    if (metodo === "GET" && u.pathname === "/api/config") return resposta({ horarios: ["09:00", "18:00"], max_horarios: 4, resumo: DEMO_RESUMO, upload_direto: false });
+    if (metodo === "GET" && u.pathname === "/api/midias") return resposta({ midias: midiasDaDemo });
+    if (metodo === "GET" && u.pathname === "/api/facebook/status") return resposta({ configurado: true, conectado: true, pagina: { nome: "Ateliê Flor", foto: null } });
+    if (metodo === "POST" && u.pathname === "/api/legenda") {
+      let nome = "";
+      try { nome = JSON.parse(opcoes.body || "{}").nome || ""; } catch { /* corpo inválido */ }
+      await new Promise((r) => setTimeout(r, 600));
+      return resposta({ legenda: legendaDemo(nome) });
+    }
+    return resposta({ erro: DEMO_AVISO }, 400);
+  };
+  // Links que sairiam da demonstração (conectar Facebook, login) mostram o aviso.
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest('a[href^="/conectar"], a[href="/login"]');
+    if (a) { e.preventDefault(); avisar(DEMO_AVISO); }
+  }, true);
+}
 const EXTENSOES = [".jpg", ".jpeg", ".png", ".mp4", ".mov"];
 const ROTULO = { nova: "Nova", agendado: "Agendada", publicado: "Publicada", publicando: "Verificar" };
 const DIAS_SEMANA = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
 const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const urlMidia = (nome) => "/midia/" + encodeURIComponent(nome);
+const urlMidia = (nome) => DEMO ? fotoDemo(nome) : "/midia/" + encodeURIComponent(nome);
 const ehVideo = (nome) => /\.(mp4|mov)$/i.test(nome);
 const ICONE_X = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 const pad = (n) => String(n).padStart(2, "0");
@@ -586,7 +711,10 @@ const mesmoDia = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() =
 
 let midias = [];
 let resumoSalvo = "";
-let horarioEscolhido = "18:00";
+const HORARIOS_SUGERIDOS = [["08:00", "manhã"], ["12:00", "almoço"], ["18:00", "fim do dia"], ["20:00", "noite"]];
+let maxHorarios = 4;
+let horariosEscolhidos = ["18:00"];
+const listaHorarios = (l) => l.length === 1 ? `às ${l[0]}` : `às ${l.slice(0, -1).join(", ")} e ${l[l.length - 1]}`;
 let filtro = "todas";
 let ultimaAgenda = new Set();
 // Como as fotos são enviadas (vem de /api/config). Direto = vai do navegador para o armazenamento na nuvem.
@@ -642,7 +770,8 @@ async function carregar() {
     guardarEnvio(cfg);
     resumoSalvo = (cfg.resumo || "").trim();
     if (!document.activeElement || document.activeElement.id !== "resumo") $("#resumo").value = resumoSalvo;
-    if (cfg.horario) escolherHorario(cfg.horario);
+    if (cfg.max_horarios) maxHorarios = cfg.max_horarios;
+    if (Array.isArray(cfg.horarios) && cfg.horarios.length) { horariosEscolhidos = [...cfg.horarios].sort(); desenharHorarios(); }
     desenharTudo();
   } catch (e) {
     $("#semanaRodape").textContent = e.message;
@@ -673,14 +802,19 @@ function desenharSemana() {
   for (let i = 0; i < 7; i++) {
     const dia = new Date(hoje); dia.setDate(hoje.getDate() + i);
     const doDia = naSemana.filter((m) => mesmoDia(m.data, dia)).sort((a, b) => a.data - b.data);
-    const post = doDia.find((m) => m.status === "agendado") || doDia[doDia.length - 1];
-    const chave = post ? post.nome : "";
-    if (post && !ultimaAgenda.has(chave) && ultimaAgenda.size) novos.add(chave);
-    html += `<div class="dia ${i === 0 ? "hoje" : ""}">
+    // Um quadrado por horário escolhido (no máximo 2, para caber); o que passar disso vira "+N".
+    const lugares = Math.max(1, Math.min(2, horariosEscolhidos.length));
+    let vagas = "";
+    for (let v = 0; v < lugares; v++) {
+      const post = doDia[v];
+      if (!post) { vagas += `<div class="vaga">livre</div>`; continue; }
+      if (!ultimaAgenda.has(post.nome) && ultimaAgenda.size) novos.add(post.nome);
+      const resto = v === lugares - 1 ? doDia.length - lugares : 0;
+      vagas += `<div class="vaga cheia ${post.status} ${novos.has(post.nome) ? "chegou" : ""}" style="animation-delay:${i * 60}ms" title="${esc(post.nome)}: ${post.status === "publicado" ? "publicado" : "agendado"}">${miniatura(post.nome)}<span class="hora">${pad(post.data.getHours())}:${pad(post.data.getMinutes())}</span>${resto > 0 ? `<span class="mais-dia">+${resto}</span>` : ""}</div>`;
+    }
+    html += `<div class="dia ${i === 0 ? "hoje" : ""} ${lugares > 1 ? "dupla" : ""}">
       <div class="dia-nome">${i === 0 ? "hoje" : DIAS_SEMANA[dia.getDay()]}<strong>${dia.getDate()}</strong></div>
-      ${post
-        ? `<div class="vaga cheia ${post.status} ${novos.has(chave) ? "chegou" : ""}" style="animation-delay:${i * 60}ms" title="${esc(post.nome)}: ${post.status === "publicado" ? "publicado" : "agendado"}">${miniatura(post.nome)}<span class="hora">${pad(post.data.getHours())}:${pad(post.data.getMinutes())}</span>${doDia.length > 1 ? `<span class="mais-dia">+${doDia.length - 1}</span>` : ""}</div>`
-        : `<div class="vaga">livre</div>`}
+      ${vagas}
     </div>`;
   }
   $("#dias").innerHTML = html;
@@ -688,21 +822,22 @@ function desenharSemana() {
 
   const futuros = agendados.filter((m) => m.data > new Date()).sort((a, b) => a.data - b.data);
   const novas = contar("nova");
-  $("#semanaResumo").textContent = futuros.length ? `${plural(futuros.length, "post agendado", "posts agendados")} no total` : "";
-  if (futuros.length) {
-    $("#semanaRodape").textContent = `Próximo post: ${quandoRelativo(futuros[0].data)}`;
-    $("#ctaInicio").textContent = novas ? "Agendar mais posts" : "Enviar mais fotos";
-  } else if (novas) {
-    $("#semanaRodape").textContent = `${plural(novas, "foto ou vídeo esperando", "fotos e vídeos esperando")} para ser agendados.`;
-    $("#ctaInicio").textContent = "Agendar meus posts";
-  } else {
-    $("#semanaRodape").textContent = "Sua semana está livre. Envie fotos para começar.";
-    $("#ctaInicio").textContent = "Começar agora";
-  }
-  if (!paginaPronta()) {
-    $("#ctaInicio").textContent = conexao.precisa_reconectar ? "Reconectar minha Página" : "Conectar minha Página";
-    $("#ctaInicio").href = "#conectar";
-  }
+  const fimSemana = new Date(hoje); fimSemana.setDate(hoje.getDate() + 7); fimSemana.setHours(0, 0, 0, 0);
+  const nestaSemana = futuros.filter((m) => m.data < fimSemana).length;
+  $("#semanaResumo").textContent = nestaSemana ? plural(nestaSemana, "post para sair", "posts para sair") : "";
+  $("#tituloPainel").textContent = (conexao.conectado && conexao.pagina && conexao.pagina.nome) || "Seu painel";
+  $("#numProximo").textContent = futuros.length ? quandoRelativo(futuros[0].data) : "nenhum agendado";
+  $("#numAgendados").textContent = futuros.length;
+  $("#numNovas").textContent = novas;
+  $("#semanaRodape").textContent = naSemana.length
+    ? "Etiqueta verde: já saiu na sua Página. Escura: vai sair."
+    : "Sua semana está livre. Envie fotos para começar.";
+  // O botão principal acompanha o próximo passo; sem Página conectada, o cartão logo abaixo já faz esse papel.
+  const pronta = paginaPronta();
+  $("#ctaInicio").hidden = !pronta;
+  $("#ctaInicio").textContent = novas ? `Agendar ${plural(novas, "post", "posts")}` : "Enviar fotos";
+  $("#ctaInicio").href = "#configurar";
+  $("#verAgenda").hidden = !futuros.length && !contar("publicado");
 }
 
 /* ---------- passos ---------- */
@@ -723,14 +858,17 @@ function desenharPassos() {
     $("#estadoResumo").className = "estado";
     $("#estadoResumo").textContent = "Resumo salvo";
   }
-  $("#passo3").classList.toggle("feito", !!horarioEscolhido);
+  $("#passo3").classList.toggle("feito", horariosEscolhidos.length > 0);
 
-  const qtd = Math.min(novas, 30);
+  const porDia = horariosEscolhidos.length;
+  const qtd = Math.min(novas, 30 * porDia);
   const botao = $("#agendar");
   if (!$("#progresso").dataset.rodando) {
-    botao.textContent = qtd ? `Agendar ${qtd} post${qtd > 1 ? "s" : ""}, todo dia às ${horarioEscolhido}` : "Agendar meus posts";
+    botao.textContent = qtd
+      ? `Agendar ${qtd} post${qtd > 1 ? "s" : ""}${porDia > 1 ? `, ${porDia} por dia` : `, todo dia ${listaHorarios(horariosEscolhidos)}`}`
+      : "Agendar meus posts";
   }
-  $("#finalDica").textContent = novas > 30
+  $("#finalDica").textContent = novas > 30 * porDia
     ? "O Facebook aceita agendar até 30 dias à frente. As fotos que sobrarem ficam para a próxima vez."
     : "O Facebook guarda os posts e publica na hora certa, mesmo com o computador desligado.";
 }
@@ -924,14 +1062,41 @@ $("#resumo").addEventListener("input", () => {
 });
 
 /* ---------- passo 3: horário ---------- */
-function escolherHorario(h) {
-  horarioEscolhido = h;
-  $("#horario").value = h;
-  document.querySelectorAll(".chip").forEach((c) => c.setAttribute("aria-pressed", c.dataset.h === h ? "true" : "false"));
+// Vários horários por dia: os sugeridos ligam e desligam; um horário próprio entra como chip com X.
+function desenharHorarios() {
+  const sugeridos = HORARIOS_SUGERIDOS.map(([h]) => h);
+  const proprios = horariosEscolhidos.filter((h) => !sugeridos.includes(h));
+  const todos = [...HORARIOS_SUGERIDOS, ...proprios.map((h) => [h, null])].sort((a, b) => a[0].localeCompare(b[0]));
+  $("#horarios").innerHTML = todos.map(([h, nome]) => nome
+    ? `<button class="chip" type="button" data-h="${h}" aria-pressed="${horariosEscolhidos.includes(h)}">${h}<small>${nome}</small></button>`
+    : `<button class="chip" type="button" data-h="${h}" aria-pressed="true" aria-label="Tirar ${h}">${h}<span class="tirar-h">${ICONE_X}</span><small>seu horário</small></button>`).join("");
+  const n = horariosEscolhidos.length;
+  $("#resumoHorarios").innerHTML = n
+    ? `Todo dia ${listaHorarios(horariosEscolhidos)}: <strong>${plural(n, "post por dia", "posts por dia")}</strong>.`
+    : "Marque pelo menos um horário.";
+  $("#addHorario").disabled = n >= maxHorarios;
   desenharPassos();
+  desenharSemana();  // a semana mostra um quadrado por horário
 }
-$("#horarios").addEventListener("click", (e) => { const c = e.target.closest(".chip"); if (c) escolherHorario(c.dataset.h); });
-$("#horario").addEventListener("change", (e) => { if (e.target.value) escolherHorario(e.target.value); });
+function alternarHorario(h) {
+  if (horariosEscolhidos.includes(h)) {
+    if (horariosEscolhidos.length === 1) { avisar("Deixe pelo menos um horário marcado.", true); return; }
+    horariosEscolhidos = horariosEscolhidos.filter((x) => x !== h);
+  } else {
+    if (horariosEscolhidos.length >= maxHorarios) { avisar(`Dá para escolher até ${maxHorarios} horários por dia.`, true); return; }
+    horariosEscolhidos = [...horariosEscolhidos, h].sort();
+  }
+  desenharHorarios();
+  const foco = $(`#horarios .chip[data-h="${h}"]`);
+  if (foco) foco.focus();
+}
+$("#horarios").addEventListener("click", (e) => { const c = e.target.closest(".chip"); if (c) alternarHorario(c.dataset.h); });
+$("#addHorario").addEventListener("click", () => {
+  const h = $("#horario").value;
+  if (!h) return;
+  if (horariosEscolhidos.includes(h)) { avisar(`${h} já está marcado.`); return; }
+  alternarHorario(h);
+});
 
 /* ---------- agendar todos ---------- */
 $("#agendar").addEventListener("click", async () => {
@@ -953,7 +1118,7 @@ async function agendarPorPassos() {
   botao.textContent = "Agendando…";
   $("#barra").style.width = "0";
   $("#resultado").innerHTML = "";
-  const horario = horarioEscolhido;
+  const horarios = [...horariosEscolhidos];
   const pular = [];
   let ok = 0, falhas = 0, restantes = contar("nova"), aviso = "", parou = "", vazios = 0;
 
@@ -963,7 +1128,7 @@ async function agendarPorPassos() {
     $("#agora").textContent = proxima ? `Escrevendo a legenda e enviando: ${proxima.nome}` : "Preparando…";
     let r;
     try {
-      r = await postJSON("/api/agendar_diario/proximo", { horario, pular });
+      r = await postJSON("/api/agendar_diario/proximo", { horarios, pular });
     } catch (e) {
       if (e.status === 409 && e.dados && e.dados.precisa_conectar) {
         parou = e.message;
@@ -1099,7 +1264,7 @@ function desenharGrade() {
   }
   $("#grade").innerHTML = lista.map((m) => `<button class="item" type="button" data-nome="${esc(m.nome)}">
       <div class="foto">${miniatura(m.nome)}${m.video ? '<span class="tipo-video">vídeo</span>' : ""}</div>
-      <div class="rodape"><span class="selo ${m.status}">${ROTULO[m.status] || m.status}${m.status === "agendado" && m.data ? `: ${m.data.getDate()}/${pad(m.data.getMonth() + 1)}` : ""}</span><span class="nome">${esc(m.nome)}</span></div>
+      <div class="rodape"><span class="selo ${m.status}">${ROTULO[m.status] || m.status}</span>${m.status === "agendado" && m.data ? `<span class="quando">${DIAS_SEMANA[m.data.getDay()]} ${m.data.getDate()}, ${pad(m.data.getHours())}:${pad(m.data.getMinutes())}</span>` : ""}<span class="nome">${esc(m.nome)}</span></div>
     </button>`).join("");
 }
 $("#abas").addEventListener("click", (e) => {
@@ -1146,14 +1311,14 @@ function abrirGaveta(nome) {
     const agora = new Date();
     const min = new Date(agora.getTime() + 11 * 60000), max = new Date(agora.getTime() + 30 * 86400000);
     const sugestao = new Date(agora); sugestao.setDate(agora.getDate() + 1);
-    const [hh, mm] = horarioEscolhido.split(":"); sugestao.setHours(+hh, +mm, 0, 0);
+    const [hh, mm] = horariosEscolhidos[0].split(":"); sugestao.setHours(+hh, +mm, 0, 0);
     const local = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
     $("#gavetaCorpo").innerHTML = `<div class="previa">${previa}</div>
       <label for="gLegenda">Legenda</label>
       <textarea id="gLegenda" placeholder="Toque em “Escrever com IA” ou escreva do seu jeito."></textarea>
       <div class="contador" id="gContador">0 caracteres</div>
       <div class="linha-acoes"><button class="botao leve" type="button" id="gIA">Escrever com IA</button>
-        <input type="text" id="gAjuste" placeholder="Pedido extra (opcional): mais curta…" style="flex:1 1 180px;border:1.5px solid var(--linha);border-radius:999px;padding:10px 16px"></div>
+        <input type="text" id="gAjuste" placeholder="Pedido extra (opcional): mais curta…" style="flex:1 1 180px;border:1px solid var(--linha);border-radius:var(--raio);padding:10px 14px"></div>
       <label for="gData">Quando publicar</label>
       <input type="datetime-local" id="gData" min="${local(min)}" max="${local(max)}" value="${local(sugestao)}" style="width:100%">`;
     $("#gavetaRodape").innerHTML = `<button class="botao principal" type="button" id="gAgendar">Agendar este post</button>
@@ -1242,7 +1407,9 @@ let situacaoRetorno = new URLSearchParams(location.search).get("conexao");
 if (situacaoRetorno) history.replaceState(null, "", location.pathname + location.hash);
 
 const paginaPronta = () => conexao.conectado && !conexao.precisa_reconectar;
-const fotoPagina = (url, classe) => url ? `<img class="${classe}" src="${esc(url)}" alt="" referrerpolicy="no-referrer" onerror="this.removeAttribute('src')">` : `<span class="${classe} sem-foto" aria-hidden="true"></span>`;
+const fotoPagina = (url, classe, nome = "") => url
+  ? `<img class="${classe}" src="${esc(url)}" alt="" referrerpolicy="no-referrer" onerror="this.removeAttribute('src')">`
+  : `<span class="${classe} sem-foto" aria-hidden="true">${esc((nome.trim()[0] || "").toUpperCase())}</span>`;
 
 function etapas(atual) {
   const nomes = ["Conectar", "Autorizar no Facebook", "Pronto"];
@@ -1276,10 +1443,10 @@ function desenharConexao(erro) {
   if (conexao.conectado) {
     const p = conexao.pagina || {};
     const alerta = conexao.precisa_reconectar;
-    topo.innerHTML = `<a class="chip-pagina ${alerta ? "alerta" : ""}" href="#conectar" title="${alerta ? "Reconecte sua Página" : "Página conectada"}">${fotoPagina(p.foto, "")}<span>${esc(p.nome)}</span><i class="luz" aria-hidden="true"></i></a>`;
+    topo.innerHTML = `<a class="chip-pagina ${alerta ? "alerta" : ""}" href="#conectar" title="${alerta ? "Reconecte sua Página" : "Página conectada"}">${fotoPagina(p.foto, "", p.nome)}<span>${esc(p.nome)}</span><i class="luz" aria-hidden="true"></i></a>`;
     const desde = conexao.conectado_em ? new Date(conexao.conectado_em) : null;
     alvo.innerHTML = `<div class="conectada ${alerta ? "alerta" : ""}">
-      ${fotoPagina(p.foto, "foto-pagina")}
+      ${fotoPagina(p.foto, "foto-pagina", p.nome)}
       <div class="conectada-texto">
         ${situacaoRetorno === "ok" && !alerta ? `<div style="margin-bottom:12px">${etapas(3)}</div>` : ""}
         <h2>${alerta ? "Reconecte sua Página" : situacaoRetorno === "ok" ? "Página conectada com sucesso!" : "Página conectada"}</h2>
@@ -1304,7 +1471,7 @@ function desenharConexao(erro) {
       <h2>Qual Página você quer usar?</h2>
       <p>Você autorizou mais de uma Página. Escolha a que vai receber os posts. Dá para trocar depois.</p>
       <form id="formPagina"><div class="paginas">${conexao.paginas.map((p, i) => `
-        <label class="pagina-opcao">${fotoPagina(p.foto, "")}<strong>${esc(p.nome)}</strong>
+        <label class="pagina-opcao">${fotoPagina(p.foto, "", p.nome)}<strong>${esc(p.nome)}</strong>
         <input type="radio" name="pagina" value="${esc(p.id)}" ${i === 0 ? "checked" : ""}></label>`).join("")}</div>
       <div class="linha-acoes" style="margin-top:20px"><button class="botao principal" type="submit">Usar esta Página</button>
       <a class="botao leve" href="/conectar/facebook">Autorizar outra Página</a></div></form>
@@ -1354,9 +1521,7 @@ function atualizarBloqueio() {
   $("#bloqueio").hidden = pronta;
   $("#agendar").classList.toggle("principal", pronta);
   $("#agendar").classList.toggle("contorno", !pronta);
-  const cta = $("#ctaInicio");
-  if (!pronta) { cta.textContent = conexao.precisa_reconectar ? "Reconectar minha Página" : "Conectar minha Página"; cta.href = "#conectar"; }
-  else { cta.href = "#configurar"; desenharSemana(); }
+  desenharSemana();
 }
 
 async function escolherPagina(e) {
@@ -1423,10 +1588,121 @@ async function sair() {
   }
 }
 
-escolherHorario(horarioEscolhido);
+/* ---------- Demonstração: faixa no topo e tour guiado ---------- */
+const MENSAGEM_ZAP = "Olá! Vi a demonstração da Vitrine Diária e quero usar na minha loja. Podemos combinar a semana grátis?";
+let linkZap = null;
+const PASSOS_TOUR = [
+  { titulo: "Bem-vindo à Vitrine Diária", texto: "Esta é a loja de exemplo Ateliê Flor. Em 1 minuto você vê o painel onde cuida dos seus posts." },
+  { alvo: ".semana", titulo: "Sua semana de relance", texto: "Cada quadrado é um post, com a foto e o horário. Etiqueta verde quer dizer que já saiu na sua Página." },
+  { alvo: "#conectar .conectada", titulo: "Sua Página do Facebook", texto: "Você conecta a Página pelo login oficial da Meta. A Vitrine nunca pede a sua senha." },
+  { alvo: "#passo1", titulo: "Envie as fotos", texto: "Arraste a pasta da loja ou escolha os arquivos. Antes de enviar, dá para tirar as que você não quer." },
+  { alvo: "#passo2", titulo: "Conte sobre a loja", texto: "O que você vende e o jeito de falar com os clientes. A inteligência artificial usa isso para escrever cada legenda." },
+  { alvo: "#passo3", titulo: "Escolha os horários", texto: "Até 4 por dia. Em cada horário sai uma foto ou vídeo, até acabar a pasta." },
+  { alvo: ".final", titulo: "Um clique e está agendado", texto: "Os posts ficam guardados no Facebook e saem sozinhos na hora, mesmo com o computador desligado." },
+  { alvo: "#calendario", titulo: "A agenda do mês", texto: "O que vai sair e o que já saiu. Toque num dia com post para ver os detalhes." },
+  { alvo: "#midias", titulo: "Minhas fotos e vídeos", texto: "Toque numa foto para ler a legenda, escolher o dia ou remover." },
+  { final: true, titulo: "Quer isso na sua loja?", texto: "Chame no WhatsApp e combine a sua primeira semana grátis. A gente configura tudo com você." },
+];
+let passoTour = 0;
+
+function montarDemo() {
+  document.title = "Demonstração · Vitrine Diária";
+  $("#topo").insertAdjacentHTML("afterend", `<div class="demo-faixa" role="note"><div class="por-dentro">
+    <span class="texto"><strong>Demonstração</strong> com a loja de exemplo Ateliê Flor. Nada aqui é enviado.</span>
+    <button class="botao leve" type="button" id="demoTour">Ver o tour de novo</button>
+    <a class="botao principal" id="demoZap" target="_blank" rel="noopener" hidden>Chamar no WhatsApp</a>
+    <a class="botao leve" href="/entrar">Entrar</a>
+  </div></div>`);
+  // Na demonstração, o logo leva de volta à apresentação.
+  document.querySelector(".marca").href = "/";
+  document.body.insertAdjacentHTML("beforeend", `<div class="tour" id="tour" role="dialog" aria-modal="true" aria-labelledby="tourTitulo" hidden>
+    <div class="tour-foco" id="tourFoco"></div>
+    <div class="tour-cartao" id="tourCartao"></div>
+  </div>`);
+  $("#demoTour").addEventListener("click", () => abrirTour(0));
+  fetch("/api/contato").then((r) => r.ok ? r.json() : null).then((c) => {
+    if (!c || !c.whatsapp) return;
+    linkZap = `https://wa.me/${c.whatsapp}?text=${encodeURIComponent(MENSAGEM_ZAP)}`;
+    $("#demoZap").href = linkZap;
+    $("#demoZap").hidden = false;
+    if (!$("#tour").hidden) desenharPassoTour();
+  }).catch(() => {});
+  window.addEventListener("scroll", () => { if (!$("#tour").hidden) posicionarTour(); }, { passive: true });
+  window.addEventListener("resize", () => { if (!$("#tour").hidden) posicionarTour(); });
+  document.addEventListener("keydown", (e) => {
+    if ($("#tour").hidden) return;
+    if (e.key === "Escape") fecharTour();
+    if (e.key === "ArrowRight" && passoTour < PASSOS_TOUR.length - 1) irPara(passoTour + 1);
+    if (e.key === "ArrowLeft" && passoTour > 0) irPara(passoTour - 1);
+  });
+  setTimeout(() => abrirTour(0), 500);
+}
+function abrirTour(n) {
+  $("#tour").hidden = false;
+  irPara(n);
+}
+function fecharTour() {
+  $("#tour").hidden = true;
+  $("#demoTour").focus();
+}
+function irPara(n) {
+  passoTour = n;
+  const p = PASSOS_TOUR[n];
+  const alvo = p.alvo && document.querySelector(p.alvo);
+  if (alvo) {
+    const cabe = alvo.offsetHeight < window.innerHeight * 0.55;
+    alvo.scrollIntoView({ block: cabe ? "center" : "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  }
+  desenharPassoTour();
+  setTimeout(posicionarTour, 450);
+}
+function desenharPassoTour() {
+  const p = PASSOS_TOUR[passoTour];
+  const total = PASSOS_TOUR.length - 2;  // sem a boas-vindas e o final
+  const conta = p.alvo ? `<p class="tour-conta">${passoTour} de ${total}</p>` : "";
+  let acoes;
+  if (passoTour === 0) {
+    acoes = `<button class="pular" type="button" data-t="fechar">Pular</button><button class="botao principal" type="button" data-t="prox">Começar o tour</button>`;
+  } else if (p.final) {
+    acoes = (linkZap ? `<a class="botao principal" href="${linkZap}" target="_blank" rel="noopener">Chamar no WhatsApp</a>` : "")
+      + `<button class="botao leve" type="button" data-t="fechar">Explorar sozinho</button>`;
+  } else {
+    acoes = `<button class="pular" type="button" data-t="fechar">Pular</button><button class="botao leve" type="button" data-t="volta">Voltar</button><button class="botao principal" type="button" data-t="prox">Próximo</button>`;
+  }
+  $("#tourCartao").innerHTML = `${conta}<h3 id="tourTitulo">${p.titulo}</h3><p>${p.texto}</p><div class="tour-acoes">${acoes}</div>`
+    + (p.final ? `<p class="tour-entrar">Já tem acesso? <a href="/entrar">Entrar no painel</a></p>` : "");
+  $("#tourCartao").querySelectorAll("[data-t]").forEach((b) => b.addEventListener("click", () => {
+    if (b.dataset.t === "fechar") fecharTour();
+    if (b.dataset.t === "prox") irPara(passoTour + 1);
+    if (b.dataset.t === "volta") irPara(passoTour - 1);
+  }));
+  posicionarTour();
+  const foco = $("#tourCartao").querySelector(".botao.principal") || $("#tourCartao").querySelector("[data-t]");
+  if (foco) foco.focus({ preventScroll: true });
+}
+function posicionarTour() {
+  const p = PASSOS_TOUR[passoTour];
+  const alvo = p.alvo && document.querySelector(p.alvo);
+  const tour = $("#tour"), foco = $("#tourFoco"), cartao = $("#tourCartao");
+  tour.classList.toggle("centro", !alvo);
+  if (!alvo) { cartao.style.top = cartao.style.left = ""; return; }
+  const r = alvo.getBoundingClientRect(), m = 8;
+  foco.style.cssText = `top:${r.top - m}px;left:${r.left - m}px;width:${r.width + 2 * m}px;height:${r.height + 2 * m}px`;
+  if (window.innerWidth <= 600) return;  // no celular o cartão fica fixo embaixo
+  const ch = cartao.offsetHeight, cw = cartao.offsetWidth;
+  let y;
+  if (window.innerHeight - (r.bottom + m) >= ch + 24) y = r.bottom + m + 12;
+  else if (r.top - m >= ch + 96) y = r.top - m - 12 - ch;
+  else y = window.innerHeight - ch - 16;
+  const x = Math.min(Math.max(16, r.left), window.innerWidth - cw - 16);
+  cartao.style.top = `${y}px`;
+  cartao.style.left = `${x}px`;
+}
+
+desenharHorarios();
 carregarSessao();
 carregarConexao();
-carregar();
+carregar().then(() => { if (DEMO) montarDemo(); });
 </script>
 </body>
 </html>

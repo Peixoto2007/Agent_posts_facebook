@@ -15,6 +15,9 @@ services:
         value: supabase
       - key: FUSO_HORARIO
         value: America/Sao_Paulo
+      # WhatsApp dos botões "Chamar no WhatsApp" (só dígitos, com 55 e DDD).
+      - key: CONTATO_WHATSAPP
+        value: "553491233622"
       - key: SUPABASE_BUCKET
         value: midias
       - key: SUPABASE_URL

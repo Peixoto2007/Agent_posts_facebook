@@ -28,7 +28,7 @@ import threading
 import time
 from datetime import datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import parse_qs, unquote, urlparse
+from urllib.parse import parse_qs, unquote, urlencode, urlparse
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -49,6 +49,7 @@ import repositorio  # noqa: E402
 
 INDEX_HTML = os.path.join(BASE_DIR, "web", "index.html")
 LOGIN_HTML = os.path.join(BASE_DIR, "web", "login.html")
+INICIO_HTML = os.path.join(BASE_DIR, "web", "inicio.html")  # apresentação pública
 
 COOKIE_SESSAO = "vitrine_sessao"
 DURACAO_SESSAO_S = 7 * 24 * 60 * 60
@@ -58,7 +59,10 @@ JANELA_FALHAS_S = int(float(os.getenv("PAINEL_BLOQUEIO_MINUTOS", "3")) * 60)
 LIMITE_JSON_BYTES = 1024 * 1024  # corpo máximo dos pedidos JSON
 LIMITE_DESCARTE_BYTES = 64 * 1024 * 1024  # acima disso fecha a conexão em vez de ler o corpo
 
-ROTAS_PUBLICAS_GET = ("/login", "/saude", "/api/sessao")
+ROTAS_PUBLICAS_GET = ("/login", "/saude", "/api/sessao", "/conhecer", "/entrar", "/demonstracao", "/api/contato")
+
+# WhatsApp do botão "Chamar no WhatsApp" (só dígitos, com 55 e DDD). Troque no Render/.env.
+CONTATO_WHATSAPP_PADRAO = "553491233622"
 ROTAS_PUBLICAS_POST = ("/api/login", "/api/sair")
 
 # Último erro da conexão com o Facebook, lido uma vez pela página (não vai na URL).
@@ -150,29 +154,49 @@ def _registrar_falha(ip: str) -> None:
 
 # ============================================================ mídias e agendamento
 
-def proximos_horarios(horario: str, quantidade: int) -> list[datetime]:
-    """Um horário por dia, começando no 1º dia livre, dentro da janela da Meta (10 min a 30 dias).
+MAX_HORARIOS_DIA = 4
 
-    Dias que já têm post agendado no histórico são pulados, para não postar duas vezes no mesmo dia.
-    Os horários são do fuso do negócio (repositorio.FUSO), mesmo com o servidor em UTC.
+
+def proximos_horarios(horarios: list[str] | str, quantidade: int) -> list[datetime]:
+    """Próximas vagas livres: um post em cada horário escolhido, todo dia, dentro da janela da Meta (10 min a 30 dias).
+
+    Um dia com N horários recebe no máximo N posts agendados. Vagas que já têm post naquele horário
+    são puladas. Os horários são do fuso do negócio (repositorio.FUSO), mesmo com o servidor em UTC.
     """
-    hora, minuto = (int(x) for x in horario.split(":"))
+    if isinstance(horarios, str):
+        horarios = [horarios]
+    tempos = sorted({tuple(int(x) for x in h.split(":")) for h in horarios})
+    if not tempos:
+        return []
     agora = repositorio.agora()
-    dias_ocupados = {
-        r["data_agendada"].date()
-        for r in repositorio.registros().values()
-        if r["status"] == "agendado" and r["data_agendada"]
-    }
+    por_dia: dict = {}
+    for r in repositorio.registros().values():
+        if r["status"] == "agendado" and r["data_agendada"]:
+            d = r["data_agendada"]
+            por_dia.setdefault(d.date(), set()).add((d.hour, d.minute))
+    # Conta posts, não só horários diferentes: dois posts às 09:00 ocupam duas vagas.
+    contagem: dict = {}
+    for r in repositorio.registros().values():
+        if r["status"] == "agendado" and r["data_agendada"]:
+            contagem[r["data_agendada"].date()] = contagem.get(r["data_agendada"].date(), 0) + 1
 
-    horarios = []
-    dia = agora.replace(hour=hora, minute=minuto, second=0, microsecond=0)
-    while len(horarios) < quantidade:
-        if dia > agora + agent.AGENDAMENTO_MAXIMO:
-            break
-        if dia >= agora + agent.AGENDAMENTO_MINIMO + timedelta(minutes=2) and dia.date() not in dias_ocupados:
-            horarios.append(dia)
+    vagas = []
+    dia = agora.replace(hour=0, minute=0, second=0, microsecond=0)
+    limite = agora + agent.AGENDAMENTO_MAXIMO
+    while len(vagas) < quantidade and dia <= limite:
+        livres = len(tempos) - contagem.get(dia.date(), 0)
+        ocupados = por_dia.get(dia.date(), set())
+        for hora, minuto in tempos:
+            if livres <= 0 or len(vagas) >= quantidade:
+                break
+            vaga = dia.replace(hour=hora, minute=minuto)
+            if (hora, minuto) in ocupados or vaga > limite:
+                continue
+            if vaga >= agora + agent.AGENDAMENTO_MINIMO + timedelta(minutes=2):
+                vagas.append(vaga)
+                livres -= 1
         dia += timedelta(days=1)
-    return horarios
+    return vagas
 
 
 def listar_midias() -> list[dict]:
@@ -212,6 +236,40 @@ def _horario_valido(horario) -> str | None:
     if not (0 <= hora <= 23 and 0 <= minuto <= 59):
         return None
     return f"{hora:02d}:{minuto:02d}"
+
+
+def _proximo_seguro(destino: str) -> str:
+    """Só caminhos do próprio painel ("/..."), nunca outro site ("//x", "/\\x", "https://...")."""
+    destino = (destino or "").strip()
+    if not destino.startswith("/") or destino.startswith("//") or destino.startswith("/\\") or any(c in destino for c in "\r\n"):
+        return "/"
+    return destino
+
+
+def _horarios_validos(dados: dict) -> list[str] | None:
+    """Lista de "HH:MM" (sem repetir, em ordem) vinda de "horarios" ou do antigo "horario"."""
+    brutos = dados.get("horarios")
+    if not isinstance(brutos, list):
+        brutos = [dados.get("horario", "")]
+    lista = []
+    for h in brutos:
+        ok = _horario_valido(h)
+        if not ok:
+            return None
+        if ok not in lista:
+            lista.append(ok)
+    if not lista or len(lista) > MAX_HORARIOS_DIA:
+        return None
+    return sorted(lista)
+
+
+def horarios_salvos() -> list[str]:
+    """Horários guardados. Aceita o formato antigo (um só "horario")."""
+    lista = repositorio.ler_config("horarios", None)
+    if isinstance(lista, list) and lista:
+        return [h for h in (_horario_valido(x) for x in lista) if h]
+    antigo = _horario_valido(repositorio.ler_config("horario", "") or "")
+    return [antigo] if antigo else []
 
 
 class _ErroPedido(Exception):
@@ -367,6 +425,10 @@ class Painel(BaseHTTPRequestHandler):
             return
         caminho = urlparse(self.path).path
         if login_obrigatorio() and caminho not in ROTAS_PUBLICAS_GET and not self._email_sessao():
+            if caminho == "/":
+                # Quem chega sem login vê a apresentação; o login só aparece ao agir.
+                self._html(INICIO_HTML)
+                return
             self._sem_sessao(caminho)
             return
         self._executar(self._get, caminho)
@@ -390,6 +452,21 @@ class Painel(BaseHTTPRequestHandler):
         url = urlparse(self.path)
         if caminho == "/":
             self._html(INDEX_HTML)
+        elif caminho == "/conhecer":
+            self._html(INICIO_HTML)
+        elif caminho == "/demonstracao":
+            # O mesmo painel, mas o navegador usa a loja de exemplo e não chama nenhuma API real.
+            self._html(INDEX_HTML)
+        elif caminho == "/api/contato":
+            numero = "".join(c for c in (_env("CONTATO_WHATSAPP") or CONTATO_WHATSAPP_PADRAO) if c.isdigit())
+            self._json({"whatsapp": numero})
+        elif caminho == "/entrar":
+            # Botões da apresentação: com sessão (ou sem login exigido) vão direto ao painel.
+            proximo = _proximo_seguro(parse_qs(url.query).get("proximo", ["/"])[0])
+            if not login_obrigatorio() or self._email_sessao():
+                self._redirecionar(proximo)
+            else:
+                self._redirecionar("/login?" + urlencode({"proximo": proximo}))
         elif caminho == "/login":
             if login_obrigatorio() and self._email_sessao():
                 self._redirecionar("/")
@@ -419,7 +496,8 @@ class Painel(BaseHTTPRequestHandler):
             nuvem = repositorio.modo() == "supabase"
             self._json(
                 {
-                    "horario": repositorio.ler_config("horario", "") or "",
+                    "horarios": horarios_salvos(),
+                    "max_horarios": MAX_HORARIOS_DIA,
                     "resumo": repositorio.ler_config("resumo", "") or "",
                     "contagem": contagem,
                     "modo": repositorio.modo(),
@@ -673,16 +751,16 @@ class Painel(BaseHTTPRequestHandler):
 
     def _agendar_proximo(self, dados: dict):
         """Agenda UMA mídia nova no próximo dia livre. O navegador chama em laço até "fim"."""
-        horario = _horario_valido(dados.get("horario", ""))
-        if not horario:
-            self._json({"erro": "Horário inválido. Use HH:MM."}, 400)
+        horarios = _horarios_validos(dados)
+        if not horarios:
+            self._json({"erro": f"Escolha de 1 a {MAX_HORARIOS_DIA} horários válidos (HH:MM)."}, 400)
             return
         if not (repositorio.ler_config("resumo", "") or "").strip():
             self._json({"erro": "Envie o resumo do negócio antes de agendar."}, 400)
             return
         if self._precisa_conectar():
             return
-        repositorio.salvar_config("horario", horario)
+        repositorio.salvar_config("horarios", horarios)
 
         pular = dados.get("pular") if isinstance(dados.get("pular"), list) else []
         pular = {str(p) for p in pular}
@@ -691,7 +769,7 @@ class Painel(BaseHTTPRequestHandler):
             self._json({"feito": None, "restantes": 0, "fim": True, "aviso": ""})
             return
 
-        dias = proximos_horarios(horario, 1)
+        dias = proximos_horarios(horarios, 1)
         if not dias:
             self._json(
                 {

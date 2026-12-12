@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vitrine Diária: post novo todo dia na sua Página do Facebook</title>
+<meta name="description" content="Envie as fotos da loja uma vez. A Vitrine Diária escreve a legenda e deixa os posts agendados no Facebook, nos horários que você escolher.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  /* Cinza-azulado de rede social, azul próprio da Vitrine (não o azul oficial do Facebook). */
+  :root {
+    --tinta: #1c1e21;
+    --suave: #606770;
+    --apagado: #8a8d91;
+    --papel: #f0f2f5;
+    --branco: #ffffff;
+    --linha: #dadde1;
+    --acento: #1b5fd0;
+    --acento-escuro: #144aa6;
+    --acento-claro: #e8f0fc;
+    --ok: #2b7a4b;
+    --fonte: "Figtree", "Segoe UI", Helvetica, Arial, sans-serif;
+    --raio: 8px;
+    --sombra: 0 1px 2px rgba(0, 0, 0, .1);
+    --sombra-alta: 0 12px 28px rgba(0, 0, 0, .12), 0 2px 4px rgba(0, 0, 0, .08);
+    --ease: cubic-bezier(.2, .8, .2, 1);
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 72px; }
+  body { margin: 0; background: var(--papel); color: var(--tinta); font: 17px/1.55 var(--fonte); -webkit-font-smoothing: antialiased; }
+  img, svg { display: block; }
+  :focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; border-radius: 6px; }
+  h1, h2, h3 { margin: 0; line-height: 1.15; font-weight: 600; }
+  p { margin: 0; }
+  .por-dentro { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+
+  /* ---------- Topo ---------- */
+  .topo { position: sticky; top: 0; z-index: 20; background: var(--branco); box-shadow: var(--sombra); }
+  .topo .por-dentro { display: flex; align-items: center; gap: 8px; height: 60px; }
+  .marca { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 19px; color: var(--tinta); text-decoration: none; margin-right: auto; }
+  .marca-icone { width: 32px; height: 32px; border-radius: 8px; background: var(--acento); display: grid; place-items: center; }
+  .marca-icone span { width: 12px; height: 12px; border-radius: 3px; background: var(--branco); }
+  .menu a, .entrar { color: var(--suave); text-decoration: none; font-weight: 500; font-size: 15px; padding: 8px 12px; border-radius: var(--raio); transition: background-color .15s var(--ease), color .15s var(--ease); }
+  .menu a:hover, .entrar:hover { background: var(--papel); color: var(--tinta); }
+  .menu { display: flex; gap: 4px; margin-right: 8px; }
+
+  /* ---------- Botões ---------- */
+  .botao { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 10px 20px; border: 0; border-radius: var(--raio); font: 600 16px var(--fonte); text-decoration: none; cursor: pointer; transition: background-color .15s var(--ease), transform .1s var(--ease); }
+  .botao:active { transform: scale(.98); }
+  .botao.principal { background: var(--acento); color: var(--branco); }
+  .botao.principal:hover { background: var(--acento-escuro); }
+  .botao.secundario { background: #e4e6eb; color: var(--tinta); }
+  .botao.secundario:hover { background: #d8dadf; }
+  .botao.grande { min-height: 52px; padding: 12px 28px; font-size: 17px; }
+  .botao svg { width: 18px; height: 18px; }
+
+  /* ---------- Início ---------- */
+  .inicio { padding: 72px 0 96px; }
+  .inicio .por-dentro { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 64px; align-items: center; }
+  .inicio h1 { font-size: clamp(36px, 4.4vw, 52px); letter-spacing: -0.02em; max-width: 13ch; }
+  .inicio .apoio { margin: 20px 0 32px; font-size: 19px; color: var(--suave); max-width: 40ch; }
+  .acoes { display: flex; gap: 12px; flex-wrap: wrap; }
+  .oferta { margin-top: 16px; font-weight: 500; color: var(--tinta); font-size: 16px; }
+  .garantia { margin-top: 12px; display: flex; align-items: center; gap: 8px; color: var(--suave); font-size: 15px; }
+  .garantia svg { width: 18px; height: 18px; color: var(--ok); flex: none; }
+
+  /* Prévia: um post agendado + a semana. */
+  .previa { position: relative; padding-bottom: 136px; }
+  .post { background: var(--branco); border-radius: 12px; box-shadow: var(--sombra-alta); overflow: hidden; max-width: 480px; }
+  .post-topo { display: flex; align-items: center; gap: 10px; padding: 14px 16px 10px; }
+  .post-avatar { width: 40px; height: 40px; border-radius: 50%; background: #2f6b4f; color: var(--branco); display: grid; place-items: center; font-weight: 600; flex: none; }
+  .post-topo strong { display: block; font-size: 15px; font-weight: 600; }
+  .post-quando { display: flex; align-items: center; gap: 4px; font-size: 13px; color: var(--suave); }
+  .post-quando svg { width: 14px; height: 14px; }
+  .post-texto { padding: 0 16px 12px; font-size: 15px; line-height: 1.5; }
+  .post-foto { position: relative; aspect-ratio: 4 / 3; background: #efe4d6; }
+  .post-foto svg { width: 100%; height: 100%; }
+
+  /* Assinatura: etiqueta escura de horário sobre a foto. */
+  .hora { position: absolute; left: 8px; bottom: 8px; background: rgba(28, 30, 33, .84); color: var(--branco); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; padding: 2px 8px; border-radius: 6px; }
+  .post-foto .hora { left: 12px; bottom: 12px; font-size: 14px; padding: 4px 10px; }
+
+  .semana { position: absolute; right: 0; bottom: 0; width: min(400px, 82%); background: var(--branco); border-radius: 12px; box-shadow: var(--sombra-alta); padding: 16px; }
+  .semana-topo { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 12px; }
+  .semana-topo strong { font-size: 15px; font-weight: 600; }
+  .semana-topo span { font-size: 13px; color: var(--suave); }
+  .dias { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+  .dia { text-align: center; font-size: 12px; color: var(--suave); }
+  .dia b { display: block; font-size: 15px; font-weight: 600; color: var(--tinta); margin-bottom: 6px; font-variant-numeric: tabular-nums; }
+  .dia.hoje b { color: var(--acento); }
+  .vaga { position: relative; aspect-ratio: 3 / 4; border-radius: 6px; overflow: hidden; }
+  .vaga svg { width: 100%; height: 100%; }
+  .vaga + .vaga { margin-top: 4px; }
+  .vaga .hora { left: 3px; bottom: 3px; font-size: 10px; padding: 0 4px; border-radius: 4px; }
+  .vaga.livre { border: 1.5px dashed var(--linha); }
+
+  /* ---------- Seções ---------- */
+  section { padding: 88px 0; }
+  section.branca { background: var(--branco); }
+  .cabeca h2 { font-size: clamp(28px, 3.2vw, 36px); letter-spacing: -0.01em; }
+  .cabeca p { margin-top: 12px; color: var(--suave); max-width: 52ch; }
+
+  .passos { margin-top: 40px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; counter-reset: passo; }
+  .passo { background: var(--papel); border-radius: 12px; padding: 24px; }
+  .passo-topo { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+  .passo-num { width: 32px; height: 32px; border-radius: 50%; background: var(--acento); color: var(--branco); display: grid; place-items: center; font-weight: 600; font-size: 15px; flex: none; }
+  .passo h3 { font-size: 19px; }
+  .passo p { color: var(--suave); font-size: 16px; }
+
+  .fatos { margin-top: 40px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px 48px; }
+  .fato { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 16px; }
+  .fato .ic { width: 40px; height: 40px; border-radius: 50%; background: var(--acento-claro); color: var(--acento); display: grid; place-items: center; }
+  .fato .ic svg { width: 20px; height: 20px; }
+  .fato h3 { font-size: 18px; margin-bottom: 4px; }
+  .fato p { color: var(--suave); font-size: 16px; }
+
+  .perguntas { margin-top: 32px; max-width: 760px; background: var(--branco); border-radius: 12px; box-shadow: var(--sombra); }
+  .perguntas details + details { border-top: 1px solid var(--linha); }
+  .perguntas summary { list-style: none; cursor: pointer; padding: 18px 20px; font-weight: 600; display: flex; justify-content: space-between; align-items: center; gap: 16px; border-radius: 12px; }
+  .perguntas summary::-webkit-details-marker { display: none; }
+  .perguntas summary svg { width: 18px; height: 18px; color: var(--suave); flex: none; transition: transform .2s var(--ease); }
+  .perguntas details[open] summary svg { transform: rotate(180deg); }
+  .perguntas details p { padding: 0 20px 18px; color: var(--suave); font-size: 16px; max-width: 64ch; }
+
+  .chamada { background: var(--branco); }
+  .chamada .por-dentro { display: flex; align-items: center; justify-content: space-between; gap: 32px; flex-wrap: wrap; }
+  .chamada h2 { font-size: clamp(26px, 3vw, 32px); }
+  .chamada p { margin-top: 8px; color: var(--suave); }
+  .chamada .acoes { flex-wrap: wrap; }
+  a[hidden] { display: none !important; }
+
+  footer { padding: 32px 0 48px; color: var(--suave); font-size: 14px; }
+  footer .por-dentro { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+
+  /* Uma entrada só, na prévia. */
+  @keyframes subir { from { opacity: 0; transform: translateY(8px); } }
+  .post { animation: subir .5s var(--ease) both; }
+  .semana { animation: subir .5s var(--ease) .12s both; }
+
+  @media (max-width: 900px) {
+    .inicio { padding: 48px 0 72px; }
+    .inicio .por-dentro { grid-template-columns: minmax(0, 1fr); gap: 48px; }
+    .post { margin: 0 auto; }
+    .passos { grid-template-columns: minmax(0, 1fr); }
+    .fatos { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  }
+  @media (max-width: 600px) {
+    body { font-size: 16px; }
+    .por-dentro { padding: 0 16px; }
+    .menu { display: none; }
+    .inicio h1 { font-size: 34px; }
+    .inicio .apoio { font-size: 17px; }
+    .acoes .botao { flex: 1 1 100%; }
+    .previa { padding-bottom: 0; }
+    .semana { position: static; width: auto; margin-top: 12px; }
+    .vaga + .vaga { display: none; }
+    section { padding: 64px 0; }
+    .chamada .acoes, .chamada .botao { width: 100%; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+    html { scroll-behavior: auto; }
+  }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <!-- Peça de roupa no cabide: usada nas miniaturas da semana. -->
+  <symbol id="peca" viewBox="0 0 60 80">
+    <path d="M30 10 v-3 a3 3 0 1 1 3 -3" fill="none" stroke="#5b5348" stroke-width="1.6" stroke-linecap="round"/>
+    <path d="M30 10 L14 20 h32 Z" fill="none" stroke="#5b5348" stroke-width="1.6" stroke-linejoin="round"/>
+    <path d="M22 20 h16 l4 14 -3 2 4 34 h-26 l4 -34 -3 -2 z" fill="currentColor"/>
+    <path d="M24 36 h12" stroke="rgba(0,0,0,.18)" stroke-width="2"/>
+  </symbol>
+</svg>
+
+<header class="topo">
+  <div class="por-dentro">
+    <a class="marca" href="/"><span class="marca-icone" aria-hidden="true"><span></span></span>Vitrine Diária</a>
+    <nav class="menu" aria-label="Seções">
+      <a href="#como">Como funciona</a>
+      <a href="#perguntas">Perguntas</a>
+    </nav>
+    <a class="entrar" href="/entrar">Entrar</a>
+    <a class="botao principal" href="/demonstracao">Ver demonstração</a>
+  </div>
+</header>
+
+<main>
+  <div class="inicio">
+    <div class="por-dentro">
+      <div>
+        <h1>Sua Página no Facebook com post novo todo dia</h1>
+        <p class="apoio">Você envia as fotos da loja uma vez. A Vitrine escreve a legenda com inteligência artificial e deixa cada post agendado no Facebook, nos horários que você escolher.</p>
+        <div class="acoes">
+          <a class="botao principal grande" href="/demonstracao">Ver demonstração</a>
+          <a class="botao secundario grande zap" href="#como" target="_blank" rel="noopener" hidden>Chamar no WhatsApp</a>
+          <a class="botao secundario grande sem-zap" href="#como">Ver como funciona</a>
+        </div>
+        <p class="oferta">Primeira semana grátis para testar, combinada pelo WhatsApp.</p>
+        <p class="garantia">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg>
+          Conexão pelo login oficial da Meta. A Vitrine nunca pede a sua senha do Facebook.
+        </p>
+      </div>
+
+      <div class="previa" aria-label="Exemplo de post agendado e da semana de uma loja">
+        <article class="post">
+          <div class="post-topo">
+            <span class="post-avatar" aria-hidden="true">A</span>
+            <div>
+              <strong>Ateliê Flor</strong>
+              <span class="post-quando">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+                Agendado para hoje às 18:00
+              </span>
+            </div>
+          </div>
+          <p class="post-texto">Chegou o vestido de linho verde-sálvia, leve para os dias quentes. Tem do P ao GG e dá para reservar pelo WhatsApp da loja.</p>
+          <div class="post-foto">
+            <svg viewBox="0 0 400 300" role="img" aria-label="Ilustração de um vestido verde num cabide, ao lado de uma planta">
+              <rect width="400" height="300" fill="#efe4d6"/>
+              <rect y="236" width="400" height="64" fill="#e3d4c1"/>
+              <line x1="70" y1="52" x2="330" y2="52" stroke="#a08a72" stroke-width="5" stroke-linecap="round"/>
+              <path d="M200 52 v-10 a8 8 0 1 1 8 -8" fill="none" stroke="#6b5b49" stroke-width="3" stroke-linecap="round"/>
+              <path d="M200 60 L156 86 h88 Z" fill="none" stroke="#6b5b49" stroke-width="3" stroke-linejoin="round"/>
+              <ellipse cx="200" cy="262" rx="70" ry="8" fill="rgba(80,60,40,.12)"/>
+              <path d="M178 86 h44 l12 40 -9 6 22 118 h-104 l22 -118 -9 -6 z" fill="#8fae8b"/>
+              <path d="M200 86 l-6 164 h-52 l22 -118 -9 -6 z" fill="rgba(255,255,255,.12)"/>
+              <path d="M172 134 h56" stroke="#6f8f6b" stroke-width="5" stroke-linecap="round"/>
+              <path d="M186 86 q14 14 28 0" fill="none" stroke="#6f8f6b" stroke-width="3"/>
+              <rect x="300" y="196" width="44" height="46" rx="6" fill="#c9a27e"/>
+              <path d="M322 196 c-4 -30 -26 -40 -30 -62 c18 6 26 24 30 40 c2 -22 10 -44 26 -56 c2 26 -10 44 -22 62 c10 -12 24 -16 36 -14 c-8 14 -24 22 -40 30z" fill="#5f7f5a"/>
+              <circle cx="92" cy="200" r="22" fill="#e9b7a3"/>
+              <rect x="70" y="200" width="44" height="42" rx="6" fill="#d9a48f"/>
+            </svg>
+            <span class="hora">18:00</span>
+          </div>
+        </article>
+
+        <div class="semana" aria-hidden="true">
+          <div class="semana-topo"><strong>Esta semana</strong><span>2 posts por dia</span></div>
+          <div class="dias" id="dias"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <section class="branca" id="como">
+    <div class="por-dentro">
+      <div class="cabeca">
+        <h2>Como funciona</h2>
+        <p>Você configura uma vez em poucos minutos. Depois é só voltar quando tiver fotos novas.</p>
+      </div>
+      <ol class="passos" role="list" style="list-style:none;padding:0">
+        <li class="passo">
+          <div class="passo-topo"><span class="passo-num" aria-hidden="true">1</span><h3>Envie as fotos e vídeos</h3></div>
+          <p>Arraste a pasta da loja ou escolha os arquivos. Aceita fotos .jpg e .png e vídeos .mp4 e .mov.</p>
+        </li>
+        <li class="passo">
+          <div class="passo-topo"><span class="passo-num" aria-hidden="true">2</span><h3>Conte sobre o seu negócio</h3></div>
+          <p>O que você vende, para quem e o jeito de falar com os clientes. A IA usa esse resumo para escrever cada legenda.</p>
+        </li>
+        <li class="passo">
+          <div class="passo-topo"><span class="passo-num" aria-hidden="true">3</span><h3>Escolha os horários</h3></div>
+          <p>Até 4 por dia. Em cada horário sai uma foto ou vídeo, até acabar a pasta.</p>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <section>
+    <div class="por-dentro">
+      <div class="cabeca">
+        <h2>Você continua no controle</h2>
+        <p>A Vitrine faz o trabalho repetido. As decisões continuam sendo suas.</p>
+      </div>
+      <div class="fatos">
+        <div class="fato">
+          <span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span>
+          <div><h3>O Facebook publica sozinho</h3><p>Os posts ficam agendados no próprio Facebook e saem na hora marcada, mesmo com o painel fechado.</p></div>
+        </div>
+        <div class="fato">
+          <span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></svg></span>
+          <div><h3>A legenda passa por você</h3><p>Antes de agendar um post, dá para ler, ajustar a legenda e escolher o dia.</p></div>
+        </div>
+        <div class="fato">
+          <span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg></span>
+          <div><h3>Sem pedir a sua senha</h3><p>A Página é conectada pelo login oficial da Meta, com permissão só para ver a Página e publicar nela.</p></div>
+        </div>
+        <div class="fato">
+          <span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></span>
+          <div><h3>Mudou de ideia, é só remover</h3><p>Uma foto agendada pode ser removida a qualquer momento. O post também é cancelado no Facebook.</p></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="branca" id="perguntas">
+    <div class="por-dentro">
+      <div class="cabeca"><h2>Perguntas</h2></div>
+      <div class="perguntas">
+        <details>
+          <summary>Preciso deixar o computador ligado?<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
+          <p>Não. Depois de agendados, os posts ficam guardados no Facebook e saem sozinhos na hora certa.</p>
+        </details>
+        <details>
+          <summary>Até quando dá para agendar?<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
+          <p>O Facebook aceita posts agendados de 10 minutos até 30 dias à frente. Quando a agenda esvaziar, é só enviar mais fotos.</p>
+        </details>
+        <details>
+          <summary>Funciona com o Instagram?<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
+          <p>Por enquanto, só com Páginas do Facebook.</p>
+        </details>
+        <details>
+          <summary>Como consigo acesso ao painel?<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
+          <p>Chame no WhatsApp para combinar a sua primeira semana grátis. A gente cria o seu acesso e configura tudo com você. Depois é só usar o botão Entrar no topo.</p>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <section class="chamada">
+    <div class="por-dentro">
+      <div>
+        <h2>Quer isso na sua loja?</h2>
+        <p>Chame no WhatsApp e combine a sua primeira semana grátis.</p>
+      </div>
+      <div class="acoes">
+        <a class="botao principal grande zap" href="/demonstracao" target="_blank" rel="noopener" hidden>Chamar no WhatsApp</a>
+        <a class="botao secundario grande" href="/demonstracao">Ver demonstração</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="por-dentro">
+    <span>Vitrine Diária</span>
+    <span>Os posts saem pelo próprio Facebook na hora marcada, mesmo com o painel fechado.</span>
+  </div>
+</footer>
+
+<script>
+// Botões de WhatsApp: o número vem do painel (variável CONTATO_WHATSAPP).
+fetch("/api/contato").then((r) => r.ok ? r.json() : null).then((c) => {
+  if (!c || !c.whatsapp) return;
+  const msg = "Olá! Vi a Vitrine Diária e quero usar na minha loja. Podemos combinar a semana grátis?";
+  document.querySelectorAll("a.zap").forEach((a) => { a.href = `https://wa.me/${c.whatsapp}?text=${encodeURIComponent(msg)}`; a.hidden = false; });
+  document.querySelectorAll("a.sem-zap").forEach((a) => { a.hidden = true; });
+}).catch(() => {});
+
+// Semana de exemplo: 2 posts por dia, nas cores das peças da loja.
+(() => {
+  const cores = ["#8fae8b", "#d9a48f", "#c9b27e", "#7f9cb8", "#b88fa6", "#8fae8b", "#d9a48f"];
+  const nomes = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+  const hoje = new Date();
+  const vaga = (cor, fundo, hora) => `<div class="vaga" style="background:${fundo};color:${cor}"><svg viewBox="0 0 60 80"><use href="#peca"/></svg><span class="hora">${hora}</span></div>`;
+  let html = "";
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(hoje); d.setDate(hoje.getDate() + i);
+    const cheio = i < 5;
+    html += `<div class="dia ${i === 0 ? "hoje" : ""}">${i === 0 ? "hoje" : nomes[d.getDay()]}<b>${d.getDate()}</b>${cheio
+      ? vaga(cores[i], "#f3ece3", "09:00") + vaga(cores[(i + 3) % 7], "#eef1f4", "18:00")
+      : '<div class="vaga livre"></div>'}</div>`;
+  }
+  document.getElementById("dias").innerHTML = html;
+})();
+</script>
+</body>
+</html>

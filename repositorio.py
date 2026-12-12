@@ -424,7 +424,7 @@ def apagar_midia(nome: str) -> None:
 # ============================================================ API pública: configurações
 
 def ler_config(chave: str, padrao=None):
-    """chave: 'horario', 'resumo' ou 'conexao_facebook'."""
+    """chave: 'horarios' (ou o antigo 'horario'), 'resumo' ou 'conexao_facebook'."""
     if modo() == "local":
         if chave == "resumo":
             try:
