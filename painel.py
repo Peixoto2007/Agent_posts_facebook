@@ -525,6 +525,8 @@ class Painel(BaseHTTPRequestHandler):
                     self.send_error(404)
             except facebook_conexao.ErroConexao as e:
                 self._json({"erro": str(e)}, 400)
+        elif caminho == "/api/midias/remover":
+            self._remover_midia(dados)
         elif caminho == "/api/upload/preparar":
             self._preparar_envio(dados)
         elif caminho == "/api/resumo":
@@ -624,6 +626,28 @@ class Painel(BaseHTTPRequestHandler):
             self._json({"ja_existia": True, "nome": final, "url": None})
         else:
             self._json({"ja_existia": False, "nome": final, "url": repositorio.url_envio_direto(final)})
+
+    def _remover_midia(self, dados: dict):
+        nome = repositorio.nome_seguro(str(dados.get("nome") or ""))
+        if not nome or not repositorio.existe_arquivo(nome):
+            self._json({"erro": "Essa foto não está mais na pasta."}, 404)
+            return
+        reg = repositorio.registro(nome) or {}
+        status = reg.get("status")
+        if status == "publicando":
+            self._json({"erro": "O envio dessa foto ao Facebook não foi confirmado. Confira na sua Página antes de remover."}, 409)
+            return
+        cancelado = False
+        agendada = reg.get("data_agendada")
+        if status == "agendado" and agendada and agendada > repositorio.agora().replace(tzinfo=None) and reg.get("post_id"):
+            try:
+                facebook_conexao.cancelar_post(reg["post_id"])
+            except facebook_conexao.ErroConexao as e:
+                self._json({"erro": str(e)}, 400)
+                return
+            cancelado = True
+        repositorio.apagar_midia(nome)
+        self._json({"mensagem": "Removida", "cancelado": cancelado})
 
     def _publicar(self, dados: dict):
         if self._precisa_conectar():

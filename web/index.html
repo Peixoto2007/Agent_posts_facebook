@@ -118,7 +118,11 @@
   .envio div { height: 100%; width: 0; background: var(--verde); transition: width .25s; }
   .enviadas { margin-top: 16px; }
   .enviadas[hidden] { display: none; }
-  .enviadas-topo { font-size: 14px; color: var(--suave); margin-bottom: 8px; }
+  .enviadas-fila { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
+  .enviadas-fila img, .enviadas-fila video { width: 64px; height: 64px; object-fit: cover; border-radius: 10px; flex: none; background: var(--papel); }
+  .enviadas-fila .mais { width: 64px; height: 64px; border-radius: 10px; flex: none; background: var(--papel); display: grid; place-items: center; font-weight: 700; color: var(--suave); }
+  .enviadas-dica { font-size: 14px; color: var(--suave); margin-top: 8px; }
+  .enviadas-dica a { color: var(--verde); font-weight: 700; }
   .botao.perigo { background: var(--branco); color: var(--erro); box-shadow: inset 0 0 0 1.5px #f0c9c6; }
   .botao.perigo:hover { box-shadow: inset 0 0 0 1.5px var(--erro); }
   .selecao { margin-top: 16px; padding: 16px; border-radius: var(--raio); background: var(--papel); }
@@ -456,8 +460,8 @@
           <div class="envio" id="envio"><div></div></div>
           <div class="estado" id="estadoMidias" role="status"></div>
           <div class="enviadas" id="enviadas" hidden>
-            <div class="enviadas-topo">Ainda não agendadas. Clique no X para tirar da pasta.</div>
-            <div class="selecao-grade" id="miniaturas"></div>
+            <div class="enviadas-fila" id="miniaturas"></div>
+            <p class="enviadas-dica">Enviou alguma por engano? Abra <a href="#midias">Minhas fotos e vídeos</a> e toque na foto para removê-la.</p>
           </div>
         </div>
       </div>
@@ -711,10 +715,8 @@ function desenharPassos() {
     : "";
   const novasLista = midias.filter((m) => m.status === "nova");
   $("#enviadas").hidden = !novasLista.length;
-  $("#miniaturas").innerHTML = novasLista.map((m) => `<div class="selecao-item" title="${esc(m.nome)}">
-      ${miniatura(m.nome)}${m.video ? '<span class="tipo">vídeo</span>' : ""}
-      <button class="tirar" type="button" data-nome="${esc(m.nome)}" aria-label="Remover ${esc(m.nome)}">${ICONE_X}</button>
-    </div>`).join("");
+  $("#miniaturas").innerHTML = novasLista.slice(0, 10).map((m) => miniatura(m.nome)).join("")
+    + (novasLista.length > 10 ? `<div class="mais">+${novasLista.length - 10}</div>` : "");
 
   $("#passo2").classList.toggle("feito", !!resumoSalvo);
   if (resumoSalvo && !$("#estadoResumo").textContent) {
@@ -803,12 +805,6 @@ async function removerMidia(nome) {
     return false;
   }
 }
-$("#miniaturas").addEventListener("click", async (e) => {
-  const b = e.target.closest(".tirar");
-  if (!b) return;
-  b.disabled = true;
-  if (!(await removerMidia(b.dataset.nome))) b.disabled = false;
-});
 
 // Seleção antes do envio: mostra as escolhidas com um X para tirar as indesejadas.
 let selecionados = [];

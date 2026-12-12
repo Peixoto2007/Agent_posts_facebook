@@ -402,6 +402,25 @@ def reservar(nome: str) -> None:
         definir_status(nome, "pendente")
 
 
+def apagar_midia(nome: str) -> None:
+    """Apaga o arquivo do armazenamento (pasta local ou bucket do Supabase) e o registro no banco."""
+    nome = nome_seguro(nome)
+    _cache_links.pop(nome, None)
+    if modo() == "local":
+        try:
+            os.remove(_caminho_local(nome))
+        except FileNotFoundError:
+            pass
+        _mysql_executar("DELETE FROM historico_posts WHERE filepath = %s", (_caminho_local(nome),))
+        return
+    try:
+        _sb("DELETE", f"/storage/v1/object/{_sb_obj(nome)}")
+    except ErroBanco as e:
+        if getattr(e, "status", None) not in (400, 404):  # já não existia
+            raise
+    _sb("DELETE", "/rest/v1/midias", params={"nome": f"eq.{nome}"})
+
+
 # ============================================================ API pública: configurações
 
 def ler_config(chave: str, padrao=None):

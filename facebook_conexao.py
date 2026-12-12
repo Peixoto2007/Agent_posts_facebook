@@ -342,6 +342,24 @@ def credenciais() -> tuple[str, str] | None:
     return dados["page_id"], dados["page_token"]
 
 
+def cancelar_post(post_id: str) -> None:
+    """Apaga um post agendado na Página. Se ele já não existe (apagado na Meta), segue em frente."""
+    conexao = credenciais()
+    if not conexao:
+        raise ErroConexao("Conecte sua Página do Facebook para cancelar o post agendado.")
+    _, token = conexao
+    try:
+        _graph("DELETE", str(post_id), {}, token)
+    except ErroConexao as e:
+        codigo = getattr(e, "codigo", None)
+        if codigo == 190:
+            marcar_invalida()
+            raise ErroConexao("A conexão com sua Página expirou. Conecte de novo para cancelar o post.")
+        if codigo == 100:
+            return  # o post não existe mais no Facebook
+        raise ErroConexao("O Facebook não deixou cancelar o post agendado. Tente de novo ou cancele no Meta Business Suite.")
+
+
 def marcar_invalida() -> None:
     """Chamado quando a Meta recusa o token (expirado, revogado, senha trocada...)."""
     dados = _ler()
