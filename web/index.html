@@ -89,6 +89,9 @@
   .vaga.cheia { border: 0; background: var(--papel); }
   .vaga img, .vaga video { width: 100%; height: 100%; object-fit: cover; }
   .vaga .hora { position: absolute; left: 5px; bottom: 5px; background: rgba(28, 32, 51, .82); color: #fff; font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 6px; }
+  .vaga.publicado .hora { background: var(--verde); }
+  .vaga .hora { white-space: nowrap; }
+  .vaga .mais-dia { position: absolute; right: 5px; top: 5px; background: rgba(28, 32, 51, .82); color: #fff; font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 6px; }
   .vaga.chegou { animation: chegar .5s cubic-bezier(.2, .9, .3, 1.3) both; }
   @keyframes chegar { from { transform: translateY(-14px) scale(.9); opacity: 0; } }
   .semana-rodape { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--linha); display: flex; gap: 12px; align-items: center; color: var(--suave); font-size: 15px; }
@@ -113,8 +116,11 @@
   .soltar-botoes { display: flex; gap: 8px; flex-wrap: wrap; }
   .envio { height: 8px; background: var(--papel); border-radius: 4px; overflow: hidden; margin-top: 16px; display: none; }
   .envio div { height: 100%; width: 0; background: var(--verde); transition: width .25s; }
-  .miniaturas { display: flex; gap: 8px; margin-top: 16px; overflow-x: auto; padding-bottom: 4px; }
-  .miniaturas:empty { display: none; }
+  .enviadas { margin-top: 16px; }
+  .enviadas[hidden] { display: none; }
+  .enviadas-topo { font-size: 14px; color: var(--suave); margin-bottom: 8px; }
+  .botao.perigo { background: var(--branco); color: var(--erro); box-shadow: inset 0 0 0 1.5px #f0c9c6; }
+  .botao.perigo:hover { box-shadow: inset 0 0 0 1.5px var(--erro); }
   .selecao { margin-top: 16px; padding: 16px; border-radius: var(--raio); background: var(--papel); }
   .selecao[hidden] { display: none; }
   .selecao-topo { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
@@ -129,8 +135,6 @@
   .selecao-item .tirar:active { transform: scale(.92); }
   .selecao-item .tirar:focus-visible { outline: 2px solid var(--sol); outline-offset: 2px; }
   .selecao-item .tirar svg { width: 16px; height: 16px; }
-  .miniaturas img, .miniaturas video { width: 64px; height: 64px; object-fit: cover; border-radius: 10px; flex: none; background: var(--papel); }
-  .miniaturas .mais { width: 64px; height: 64px; border-radius: 10px; flex: none; background: var(--papel); display: grid; place-items: center; font-weight: 700; color: var(--suave); }
 
   textarea { width: 100%; min-height: 140px; padding: 16px 16px; border: 1.5px solid var(--linha); border-radius: var(--raio); resize: vertical; line-height: 1.5; background: var(--branco); }
   textarea:focus { border-color: var(--tinta); outline: none; }
@@ -332,6 +336,7 @@
     .dia-nome strong { font-size: 16px; }
     .vaga { font-size: 0; }
     .vaga .hora { font-size: 9px; padding: 0 4px; }
+    .vaga .mais-dia { font-size: 9px; padding: 0 4px; }
     .passo { grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 24px 16px; }
     .final { padding: 24px 16px; }
     .soltar { padding: 20px; }
@@ -450,7 +455,10 @@
           </div>
           <div class="envio" id="envio"><div></div></div>
           <div class="estado" id="estadoMidias" role="status"></div>
-          <div class="miniaturas" id="miniaturas"></div>
+          <div class="enviadas" id="enviadas" hidden>
+            <div class="enviadas-topo">Ainda não agendadas. Clique no X para tirar da pasta.</div>
+            <div class="selecao-grade" id="miniaturas"></div>
+          </div>
         </div>
       </div>
 
@@ -568,6 +576,7 @@ const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "o
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const urlMidia = (nome) => "/midia/" + encodeURIComponent(nome);
 const ehVideo = (nome) => /\.(mp4|mov)$/i.test(nome);
+const ICONE_X = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 const pad = (n) => String(n).padStart(2, "0");
 const mesmoDia = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 
@@ -653,22 +662,25 @@ function desenharTudo() {
 function desenharSemana() {
   const hoje = new Date();
   const agendados = midias.filter((m) => m.status === "agendado" && m.data);
+  // Na faixa da semana entram também os que já saíram hoje (agendados que passaram da hora ou "publicar agora").
+  const naSemana = midias.filter((m) => (m.status === "agendado" || m.status === "publicado") && m.data);
   const novos = new Set();
   let html = "";
   for (let i = 0; i < 7; i++) {
     const dia = new Date(hoje); dia.setDate(hoje.getDate() + i);
-    const post = agendados.find((m) => mesmoDia(m.data, dia));
+    const doDia = naSemana.filter((m) => mesmoDia(m.data, dia)).sort((a, b) => a.data - b.data);
+    const post = doDia.find((m) => m.status === "agendado") || doDia[doDia.length - 1];
     const chave = post ? post.nome : "";
     if (post && !ultimaAgenda.has(chave) && ultimaAgenda.size) novos.add(chave);
     html += `<div class="dia ${i === 0 ? "hoje" : ""}">
       <div class="dia-nome">${i === 0 ? "hoje" : DIAS_SEMANA[dia.getDay()]}<strong>${dia.getDate()}</strong></div>
       ${post
-        ? `<div class="vaga cheia ${novos.has(chave) ? "chegou" : ""}" style="animation-delay:${i * 60}ms" title="${esc(post.nome)}">${miniatura(post.nome)}<span class="hora">${pad(post.data.getHours())}:${pad(post.data.getMinutes())}</span></div>`
+        ? `<div class="vaga cheia ${post.status} ${novos.has(chave) ? "chegou" : ""}" style="animation-delay:${i * 60}ms" title="${esc(post.nome)}: ${post.status === "publicado" ? "publicado" : "agendado"}">${miniatura(post.nome)}<span class="hora">${pad(post.data.getHours())}:${pad(post.data.getMinutes())}</span>${doDia.length > 1 ? `<span class="mais-dia">+${doDia.length - 1}</span>` : ""}</div>`
         : `<div class="vaga">livre</div>`}
     </div>`;
   }
   $("#dias").innerHTML = html;
-  ultimaAgenda = new Set(agendados.map((m) => m.nome));
+  ultimaAgenda = new Set(naSemana.map((m) => m.nome));
 
   const futuros = agendados.filter((m) => m.data > new Date()).sort((a, b) => a.data - b.data);
   const novas = contar("nova");
@@ -698,8 +710,11 @@ function desenharPassos() {
     ? `${plural(novas, "nova", "novas")} para agendar, ${plural(contar("agendado"), "agendada", "agendadas")}, ${plural(contar("publicado"), "publicada", "publicadas")}`
     : "";
   const novasLista = midias.filter((m) => m.status === "nova");
-  $("#miniaturas").innerHTML = novasLista.slice(0, 10).map((m) => miniatura(m.nome)).join("")
-    + (novasLista.length > 10 ? `<div class="mais">+${novasLista.length - 10}</div>` : "");
+  $("#enviadas").hidden = !novasLista.length;
+  $("#miniaturas").innerHTML = novasLista.map((m) => `<div class="selecao-item" title="${esc(m.nome)}">
+      ${miniatura(m.nome)}${m.video ? '<span class="tipo">vídeo</span>' : ""}
+      <button class="tirar" type="button" data-nome="${esc(m.nome)}" aria-label="Remover ${esc(m.nome)}">${ICONE_X}</button>
+    </div>`).join("");
 
   $("#passo2").classList.toggle("feito", !!resumoSalvo);
   if (resumoSalvo && !$("#estadoResumo").textContent) {
@@ -768,6 +783,33 @@ async function enviarDireto(f) {
   const r = await fetch(prep.url, { method: "PUT", headers: { "Content-Type": f.type || "application/octet-stream", "x-upsert": "false" }, body: f });
   if (!r.ok) throw new Error(`Erro ${r.status} ao enviar.`);
 }
+// Remover uma mídia já enviada: apaga do armazenamento e do banco (e cancela no Facebook se estiver agendada).
+async function removerMidia(nome) {
+  const m = midias.find((x) => x.nome === nome);
+  if (!m) return false;
+  const pergunta = m.status === "agendado"
+    ? `Remover "${nome}"? O post marcado para ${quandoRelativo(m.data)} será cancelado no Facebook e o arquivo apagado.`
+    : m.status === "publicado"
+      ? `Remover "${nome}" da pasta? O post que já saiu continua na sua página do Facebook.`
+      : `Remover "${nome}" da pasta? O arquivo será apagado.`;
+  if (!confirm(pergunta)) return false;
+  try {
+    const r = await postJSON("/api/midias/remover", { nome });
+    await carregar();
+    avisar(r.cancelado ? "Post cancelado e arquivo removido" : "Arquivo removido");
+    return true;
+  } catch (e) {
+    avisar(e.message, true);
+    return false;
+  }
+}
+$("#miniaturas").addEventListener("click", async (e) => {
+  const b = e.target.closest(".tirar");
+  if (!b) return;
+  b.disabled = true;
+  if (!(await removerMidia(b.dataset.nome))) b.disabled = false;
+});
+
 // Seleção antes do envio: mostra as escolhidas com um X para tirar as indesejadas.
 let selecionados = [];
 function escolherArquivos(arquivos) {
@@ -799,8 +841,7 @@ function desenharSelecao() {
     return `<div class="selecao-item" title="${nome}">
       ${video ? `<video src="${s.url}#t=0.5" preload="metadata" muted playsinline></video><span class="tipo">vídeo</span>` : `<img src="${s.url}" alt="${nome}" loading="lazy">`}
       <button class="tirar" type="button" data-i="${i}" aria-label="Tirar ${nome}">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
-      </button>
+${ICONE_X}</button>
     </div>`;
   }).join("");
 }
@@ -1101,8 +1142,9 @@ function abrirGaveta(nome) {
       : "O envio começou mas não foi confirmado. Confira na sua página do Facebook se o post apareceu.";
     $("#gavetaCorpo").innerHTML = `<div class="previa">${previa}</div>
       <div class="info-post"><span class="selo ${m.status}">${ROTULO[m.status]}</span><p>${texto}</p>
-      ${m.status === "agendado" ? "<p>Para mudar ou cancelar, use o Planejador do Meta Business Suite.</p>" : ""}</div>`;
-    $("#gavetaRodape").innerHTML = `<button class="botao leve" type="button" id="gFechar">Fechar</button>`;
+      ${m.status === "agendado" ? "<p>Para mudar o horário, use o Planejador do Meta Business Suite.</p>" : ""}</div>`;
+    $("#gavetaRodape").innerHTML = `<button class="botao leve" type="button" id="gFechar">Fechar</button>`
+      + (m.status !== "publicando" ? `<button class="botao perigo" type="button" id="gRemover">${m.status === "agendado" ? "Cancelar post e remover" : "Remover da pasta"}</button>` : "");
     $("#gFechar").addEventListener("click", fecharGaveta);
   } else {
     const agora = new Date();
@@ -1119,7 +1161,8 @@ function abrirGaveta(nome) {
       <label for="gData">Quando publicar</label>
       <input type="datetime-local" id="gData" min="${local(min)}" max="${local(max)}" value="${local(sugestao)}" style="width:100%">`;
     $("#gavetaRodape").innerHTML = `<button class="botao principal" type="button" id="gAgendar">Agendar este post</button>
-      <button class="botao leve" type="button" id="gAgora">Publicar agora</button>`;
+      <button class="botao leve" type="button" id="gAgora">Publicar agora</button>
+      <button class="botao perigo" type="button" id="gRemover">Remover da pasta</button>`;
     const leg = $("#gLegenda");
     leg.addEventListener("input", () => ($("#gContador").textContent = `${leg.value.length} caracteres`));
     $("#gIA").addEventListener("click", async () => {
@@ -1157,6 +1200,13 @@ function abrirGaveta(nome) {
     $("#gAgendar").addEventListener("click", () => enviar(true));
     $("#gAgora").addEventListener("click", () => enviar(false));
   }
+  const remover = $("#gRemover");
+  if (remover) remover.addEventListener("click", async () => {
+    remover.disabled = true;
+    const voltar = voltarFoco; voltarFoco = null;
+    if (await removerMidia(nome)) fecharGaveta();
+    else { remover.disabled = false; voltarFoco = voltar; }
+  });
   $("#gaveta").classList.add("aberta");
   $("#gaveta").setAttribute("aria-hidden", "false");
   $("#fundo").classList.add("aberto");

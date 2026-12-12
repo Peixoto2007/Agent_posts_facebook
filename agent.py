@@ -326,7 +326,8 @@ def publicar_midia(nome_arquivo: str, caption: str, agendar_para: datetime | Non
 
     post_id = res_data.get("post_id") or res_data.get("id")
     status = "agendado" if agendar_para is not None else "publicado"
-    data_local = agendar_para.replace(tzinfo=None) if agendar_para else None
+    # Guarda quando saiu (ou vai sair) para aparecer na semana e na agenda do painel.
+    data_local = (agendar_para or repositorio.agora()).replace(tzinfo=None)
 
     try:
         repositorio.definir_status(nome, status, post_id, data_local)
