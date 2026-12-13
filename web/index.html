@@ -260,6 +260,12 @@
   .gaveta-rodape { padding: 16px 24px; border-top: 1px solid var(--linha); display: grid; gap: 8px; }
   .info-post { background: var(--papel); border-radius: var(--raio); padding: 16px; }
   .info-post p { margin: 8px 0 0; color: var(--suave); }
+  .posts-dia { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+  .post-dia { display: flex; gap: 12px; background: var(--papel); border-radius: var(--raio); padding: 12px; align-items: flex-start; }
+  .post-dia .mini { width: 88px; height: 88px; flex: none; border-radius: 10px; overflow: hidden; background: var(--branco); }
+  .post-dia .mini img, .post-dia .mini video { width: 100%; height: 100%; object-fit: cover; }
+  .post-dia .dados { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; }
+  .post-dia .nome { font-size: 13px; color: var(--suave); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
 
   /* ---------- Aviso flutuante ---------- */
   .aviso { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, calc(100% + 40px)); visibility: hidden; background: var(--tinta); color: var(--branco); padding: 16px 24px; border-radius: 14px; font-weight: 600; z-index: 60; transition: transform .3s cubic-bezier(.2, .8, .2, 1); max-width: calc(100% - 32px); box-shadow: 0 12px 30px -10px rgba(28, 32, 51, .5); }
@@ -1172,6 +1178,7 @@ async function agendarPorPassos() {
 
 /* ---------- agenda: calendário do mês ---------- */
 const MESES_LONGOS = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+let postsPorDia = new Map(); // "ano-mês-dia" -> posts do dia em ordem de horário (preenchido por desenharAgenda)
 let mesVisto = (() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); })();
 
 function desenharAgenda() {
@@ -1187,6 +1194,7 @@ function desenharAgenda() {
     if (!porDia.has(chave)) porDia.set(chave, []);
     porDia.get(chave).push(m);
   });
+  postsPorDia = porDia;
 
   const ano = mesVisto.getFullYear(), mes = mesVisto.getMonth();
   $("#calMes").textContent = `${MESES_LONGOS[mes]} de ${ano}`;
@@ -1215,8 +1223,8 @@ function desenharAgenda() {
     if (doDia.length) {
       const m = doDia[0];
       const hora = `${pad(m.data.getHours())}:${pad(m.data.getMinutes())}`;
-      vaga = `<button class="cal-vaga cheia ${m.status}" type="button" data-nome="${esc(m.nome)}"
-        aria-label="${rotulo}: ${m.status === "agendado" ? "agendado" : "publicado"} às ${hora}">${miniatura(m.nome)}<span class="hora">${hora}</span>${doDia.length > 1 ? `<span class="mais">+${doDia.length - 1}</span>` : ""}</button>`;
+      vaga = `<button class="cal-vaga cheia ${m.status}" type="button" data-nome="${esc(m.nome)}" data-dia="${chave}"
+        aria-label="${rotulo}: ${doDia.length > 1 ? `${doDia.length} posts, o primeiro` : m.status === "agendado" ? "agendado" : "publicado"} às ${hora}">${miniatura(m.nome)}<span class="hora">${hora}</span>${doDia.length > 1 ? `<span class="mais">+${doDia.length - 1}</span>` : ""}</button>`;
     } else if (!passado && dia <= limite) {
       vaga = `<div class="cal-vaga livre" aria-label="${rotulo}: livre">livre</div>`;
     } else {
@@ -1242,7 +1250,12 @@ function mudarMes(delta) {
 $("#calAnterior").addEventListener("click", () => mudarMes(-1));
 $("#calProximo").addEventListener("click", () => mudarMes(1));
 $("#calHoje").addEventListener("click", () => { const d = new Date(); mesVisto = new Date(d.getFullYear(), d.getMonth(), 1); desenharAgenda(); });
-$("#calGrade").addEventListener("click", (e) => { const b = e.target.closest(".cal-vaga.cheia"); if (b) abrirGaveta(b.dataset.nome); });
+$("#calGrade").addEventListener("click", (e) => {
+  const b = e.target.closest(".cal-vaga.cheia");
+  if (!b) return;
+  const doDia = postsPorDia.get(b.dataset.dia) || [];
+  if (doDia.length > 1) abrirGavetaDia(b.dataset.dia); else abrirGaveta(b.dataset.nome);
+});
 
 /* ---------- mídias ---------- */
 function desenharGrade() {
@@ -1368,6 +1381,35 @@ function abrirGaveta(nome) {
     if (await removerMidia(nome)) fecharGaveta();
     else { remover.disabled = false; voltarFoco = voltar; }
   });
+  $("#gaveta").classList.add("aberta");
+  $("#gaveta").setAttribute("aria-hidden", "false");
+  $("#fundo").classList.add("aberto");
+  document.body.style.overflow = "hidden";
+  setTimeout(() => $("#fechar").focus(), 50);
+}
+
+/* ---------- gaveta: todos os posts de um dia (calendário com +N) ---------- */
+function abrirGavetaDia(chave) {
+  const doDia = postsPorDia.get(chave) || [];
+  if (doDia.length <= 1) { if (doDia.length) abrirGaveta(doDia[0].nome); else fecharGaveta(); return; }
+  if (!$("#gaveta").classList.contains("aberta")) voltarFoco = document.activeElement;
+  const d = doDia[0].data;
+  $("#gavetaTitulo").textContent = `${doDia.length} posts em ${d.getDate()} de ${MESES[d.getMonth()]}`;
+  $("#gavetaCorpo").innerHTML = `<ul class="posts-dia">${doDia.map((m) => {
+    const original = midias.find((x) => x.nome === m.nome);
+    const hora = `${pad(m.data.getHours())}:${pad(m.data.getMinutes())}`;
+    const remover = original && original.status !== "publicando"
+      ? `<button class="botao perigo" type="button" data-remover="${esc(m.nome)}">${original.status === "agendado" ? "Cancelar post e remover" : "Remover da pasta"}</button>` : "";
+    return `<li class="post-dia"><div class="mini">${miniatura(m.nome)}</div>
+      <div class="dados"><span class="selo ${m.status}">${ROTULO[m.status]}</span><strong>${hora}</strong><span class="nome">${esc(m.nome)}</span>${remover}</div></li>`;
+  }).join("")}</ul>`;
+  $("#gavetaRodape").innerHTML = `<button class="botao leve" type="button" id="gFechar">Fechar</button>`;
+  $("#gFechar").addEventListener("click", fecharGaveta);
+  $("#gavetaCorpo").querySelectorAll("[data-remover]").forEach((b) => b.addEventListener("click", async () => {
+    b.disabled = true;
+    if (await removerMidia(b.dataset.remover)) abrirGavetaDia(chave); // carregar() já redesenhou o calendário
+    else b.disabled = false;
+  }));
   $("#gaveta").classList.add("aberta");
   $("#gaveta").setAttribute("aria-hidden", "false");
   $("#fundo").classList.add("aberto");
