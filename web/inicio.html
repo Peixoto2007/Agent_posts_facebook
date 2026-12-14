@@ -131,6 +131,20 @@
   .chamada .acoes { flex-wrap: wrap; }
   a[hidden] { display: none !important; }
 
+  /* ---------- Preço: um cartão só ---------- */
+  .plano { margin-top: 32px; max-width: 440px; background: var(--branco); border-radius: 12px; box-shadow: var(--sombra-alta); padding: 32px; border-top: 4px solid var(--acento); }
+  .plano-nome { font-weight: 600; color: var(--suave); font-size: 16px; }
+  .plano-valor { margin-top: 4px; display: flex; align-items: baseline; gap: 2px; font-size: 56px; font-weight: 600; line-height: 1.05; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+  .plano-moeda { font-size: 24px; letter-spacing: 0; margin-right: 4px; }
+  .plano-periodo { font-size: 20px; font-weight: 500; color: var(--suave); letter-spacing: 0; }
+  .plano-teste { margin-top: 16px; padding: 10px 14px; border-radius: var(--raio); background: var(--acento-claro); color: var(--acento-escuro); font-size: 16px; }
+  .plano-teste span { font-weight: 600; }
+  .plano-itens { list-style: none; margin: 24px 0 28px; padding: 0; display: grid; gap: 12px; }
+  .plano-itens li { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 12px; font-size: 16px; }
+  .plano-itens svg { width: 20px; height: 20px; color: var(--ok); margin-top: 2px; }
+  .plano-botao { width: 100%; min-height: 52px; text-align: center; }
+  .plano-nota { margin-top: 16px; font-size: 14px; color: var(--suave); text-align: center; }
+
   footer { padding: 32px 0 48px; color: var(--suave); font-size: 14px; }
   footer .por-dentro { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 
@@ -158,6 +172,8 @@
     .vaga + .vaga { display: none; }
     section { padding: 64px 0; }
     .chamada .acoes, .chamada .botao { width: 100%; }
+    .plano { padding: 24px 20px; max-width: none; }
+    .plano-valor { font-size: 48px; }
   }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; transition: none !important; }
@@ -183,6 +199,7 @@
     <nav class="menu" aria-label="Seções">
       <a href="#como">Como funciona</a>
       <a href="#perguntas">Perguntas</a>
+      <a href="#preco">Preço</a>
     </nav>
     <a class="entrar" href="/entrar">Entrar</a>
     <a class="botao principal" href="/demonstracao">Ver demonstração</a>
@@ -323,6 +340,31 @@
     </div>
   </section>
 
+  <!-- Preço: os valores vêm do objeto PRECO no topo do <script> (o texto aqui é só o que aparece antes do script rodar). -->
+  <!-- CONFIRMAR: política de cancelamento, forma de pagamento e o que acontece depois da semana grátis. Nada disso foi escrito na página. -->
+  <section id="preco" aria-labelledby="precoTitulo">
+    <div class="por-dentro">
+      <div class="cabeca">
+        <h2 id="precoTitulo">Preço</h2>
+        <p>Um plano só, com tudo o que a Vitrine faz.</p>
+      </div>
+      <div class="plano">
+        <p class="plano-nome">Vitrine Diária</p>
+        <p class="plano-valor"><span class="plano-moeda">R$</span> <span data-preco="valor">45</span><span class="plano-periodo">/<span data-preco="periodo">mês</span></span></p>
+        <p class="plano-teste"><span data-preco="condicao">Uma semana grátis para testar</span>, combinada pelo WhatsApp.</p>
+        <ul class="plano-itens">
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>Até 4 horários de post por dia</li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>Legendas escritas por inteligência artificial</li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>Posts agendados na sua Página do Facebook</li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>O Facebook publica sozinho, mesmo com o painel fechado</li>
+        </ul>
+        <a class="botao principal grande zap plano-botao" id="precoBotao" href="/demonstracao" target="_blank" rel="noopener" hidden>Testar uma semana grátis no WhatsApp</a>
+        <a class="botao secundario grande sem-zap plano-botao" href="/demonstracao">Ver demonstração</a>
+        <p class="plano-nota">Funciona com Página do Facebook, não com perfil pessoal.</p>
+      </div>
+    </div>
+  </section>
+
   <section class="chamada">
     <div class="por-dentro">
       <div>
@@ -345,11 +387,21 @@
 </footer>
 
 <script>
+// PREÇO: edite só aqui. Preenche o cartão da seção #preco e a mensagem do botão dele.
+const PRECO = {
+  valor: "45",
+  periodo: "mês",
+  condicao: "Uma semana grátis para testar",
+};
+document.querySelectorAll("[data-preco]").forEach((el) => { el.textContent = PRECO[el.dataset.preco]; });
+document.getElementById("precoBotao").dataset.msg =
+  `Olá! Vi o preço da Vitrine Diária (R$ ${PRECO.valor} por ${PRECO.periodo}) e quero testar uma semana grátis na minha loja. Podemos combinar?`;
+
 // Botões de WhatsApp: o número vem do painel (variável CONTATO_WHATSAPP).
 fetch("/api/contato").then((r) => r.ok ? r.json() : null).then((c) => {
   if (!c || !c.whatsapp) return;
   const msg = "Olá! Vi a Vitrine Diária e quero usar na minha loja. Podemos combinar a semana grátis?";
-  document.querySelectorAll("a.zap").forEach((a) => { a.href = `https://wa.me/${c.whatsapp}?text=${encodeURIComponent(msg)}`; a.hidden = false; });
+  document.querySelectorAll("a.zap").forEach((a) => { a.href = `https://wa.me/${c.whatsapp}?text=${encodeURIComponent(a.dataset.msg || msg)}`; a.hidden = false; });
   document.querySelectorAll("a.sem-zap").forEach((a) => { a.hidden = true; });
 }).catch(() => {});
 
